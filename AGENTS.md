@@ -39,3 +39,5 @@ Chỉ lưu mẫu dùng chung do chủ shop chủ động duyệt. Nút Học m�
 
 ## Auto Pilot (phiên bản độc lập)
 Dùng Chrome Native Messaging host vn.screenbridge.autopilot, chỉ origin extension jicnihpeljnfoclifbhoeecocalojmpf. Cài thư mục ổn định %LOCALAPPDATA%/CustomerScreenBridge/AutoPilot/extension một lần. Host lấy commit main qua API, tải pilot/release.json và 3 tệp cố định theo SHA, kiểm hash và quyền manifest; giữ backup và báo lỗi. Không tự cập nhật host. Chrome alarm 5 phút, tạm dừng trong bài thử, reload khi version trên đĩa mới hơn. Chỉ khách giả lập; không truy cập Meta. Kiểm thử Windows và JS trước merge; chưa coi bài AI thật hoặc native reload thật là PASS khi chưa chạy. Tăng version pilot độc lập; cập nhật đủ hash release.json; không đổi key hoặc quyền mà không có duyệt cài đặt mới.
+
+Auto Pilot 0.1.3: ảnh thực tế 28/11 xác nhận tìm và nhập ô ChatGPT thành công, nhưng dừng trước gửi vì so khớp xuống dòng. Dùng prompt một dòng, chuẩn hóa khoảng trắng/NFC, chờ editor cập nhật, vẫn kiểm tra nội dung trước gửi. Chỉ khách giả lập. Không coi test logic là AI thật đã thành công.

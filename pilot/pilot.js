@@ -17,6 +17,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function check(){if(stopped||!host.isConnected||location.origin!=='https://chatgpt.com')throw Error('Đã dừng hoặc trang đổi.');}
 const visible=e=>!!e&&e.isConnected&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
 const text=e=>(e?.value??e?.innerText??e?.textContent??'').replace(/\r\n/g,'\n').trim();
+// Contenteditable editors can render paragraph breaks as multiple newlines or NBSP.
+const canonical=s=>String(s??'').normalize('NFC').replace(/[\u200B\uFEFF]/g,'').replace(/\s+/gu,' ').trim();
+const samePrompt=(actual,expected)=>canonical(actual)===canonical(expected);
+function matchesComposer(e,prompt){return samePrompt(text(e),prompt)||(e.isContentEditable&&samePrompt(e.textContent,prompt));}
 const nodes=role=>[...document.querySelectorAll('[data-message-author-role="'+role+'"]')];
 const fresh=()=>location.pathname==='/'&&!nodes('user').length&&!nodes('assistant').length;
 const selector='textarea,[contenteditable="true"],[contenteditable="plaintext-only"],[role="textbox"]';
@@ -44,15 +48,16 @@ function send(){
  return c.length===1?c[0]:null;
 }
 const generating=()=>[...document.querySelectorAll('button[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="Dừng tạo"]')].some(visible);
-function fill(e,s){e.focus();if(e instanceof HTMLTextAreaElement){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,s);e.dispatchEvent(new Event('input',{bubbles:true}));}else{window.getSelection().selectAllChildren(e);if(!document.execCommand('insertText',false,s))throw Error('Không nhập được yêu cầu.');}if(text(e)!==s)throw Error('Nội dung ô nhập không khớp.');}
+function fill(e,s){e.focus();if(e instanceof HTMLTextAreaElement){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,s);e.dispatchEvent(new Event('input',{bubbles:true}));}else{window.getSelection().selectAllChildren(e);if(!document.execCommand('insertText',false,s))throw Error('Không nhập được yêu cầu.');}}
 try{
  if(!fresh())throw Error('Mở chat mới trống rồi thử lại.');
- const composer=await choose();if(text(composer))throw Error('Ô ChatGPT đã có bản nháp.');
- const token=crypto.randomUUID().replaceAll('-',''),start='SB_TEST_'+token+'_BEGIN',end='SB_TEST_'+token+'_END';
- const prompt='Đây là bài thử Screen Bridge với khách giả lập, không phải khách thật. Doikhung bán bảng từ tính, tặng 5 nam châm mỗi bảng. Khách hỏi giá. Hãy trả lời tiếng Việt ngắn gọn: chủ động gửi bảng giá tham khảo, nhắc 5 nam châm, hỏi kích thước, không bịa giá. Chỉ trả đúng 3 dòng, không markdown:\n'+start+'\n[nội dung trả lời thực tế]\n'+end;
+ const composer=await choose();if(canonical(text(composer))||canonical(composer.textContent))throw Error('Ô ChatGPT đã có bản nháp.');
+ const token=crypto.randomUUID().replaceAll('-',''),start='SBTEST'+token+'BEGIN',end='SBTEST'+token+'END';
+ const prompt='Đây là bài thử Screen Bridge với khách giả lập, không phải khách thật. Doikhung bán bảng từ tính, tặng 5 nam châm mỗi bảng. Khách hỏi giá. Hãy trả lời tiếng Việt ngắn gọn: chủ động gửi bảng giá tham khảo, nhắc 5 nam châm, hỏi kích thước, không bịa giá. Chỉ trả đúng 3 dòng, không markdown: dòng 1 là '+start+', dòng 2 là nội dung trả lời thực tế, dòng 3 là '+end;
  mark('1/3 · Tự nhập yêu cầu');fill(composer,prompt);
+ await wait(()=>editable(composer)&&matchesComposer(composer,prompt),5000,'Nội dung ô nhập không khớp sau khi chờ trình soạn thảo. Không gửi.');
  const button=await wait(send,8000,'Không thấy nút gửi được bật.');
- check();if(!fresh()||!editable(composer)||text(composer)!==prompt||send()!==button)throw Error('Trang hoặc bản nháp đổi.');
+ check();if(!fresh()||!editable(composer)||!matchesComposer(composer,prompt)||send()!==button)throw Error('Trang hoặc bản nháp đổi.');
  button.click();submitted=true;mark('2/3 · Chờ ChatGPT');
  await wait(()=>nodes('user').some(e=>text(e).includes(start)),20000,'Không xác nhận được lượt gửi.');
  let previous='',stable=0;
