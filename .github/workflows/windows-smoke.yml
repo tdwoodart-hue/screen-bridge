@@ -1,0 +1,32 @@
+name: Windows build and smoke tests
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify manifest and compile
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = (Get-Content update.txt -Raw).Trim().Split('|')
+          if ($manifest.Count -ne 2) { throw 'Invalid manifest' }
+          $actual = (Get-FileHash ScreenBridge.cs -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $manifest[1]) { throw 'SHA256 mismatch' }
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:winexe /codepage:65001 /out:ScreenBridge.exe /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll ScreenBridge.cs
+          if ($LASTEXITCODE -ne 0) { throw 'App compile failed' }
+          & $csc /nologo /target:winexe /codepage:65001 /out:ScreenBridgeLauncher.exe /reference:System.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll Launcher.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher compile failed' }
+          $version = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path ScreenBridge.exe).Path).Version.ToString()
+          if ($version -ne $manifest[0]) { throw 'AssemblyVersion mismatch' }
+          & $csc /nologo /target:exe /codepage:65001 /out:SmokeTests.exe /reference:System.dll /reference:System.Windows.Forms.dll tests\SmokeTests.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Test compile failed' }
+          & .\SmokeTests.exe (Resolve-Path ScreenBridge.exe).Path
+          if ($LASTEXITCODE -ne 0) { throw 'Smoke tests failed' }
