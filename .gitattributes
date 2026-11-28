@@ -1,3 +1,5 @@
 ScreenBridge.cs -text
 update.txt -text
 Launcher.cs -text
+
+pilot/* -text

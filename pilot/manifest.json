@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Screen Bridge – Thử tự động",
+  "version": "0.1.2",
+  "description": "Thử luồng ChatGPT với khách giả lập. Không truy cập Meta.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2aA5FF/RdB33TOWaLIl3+aRPwmA1b23amzgTRrPxZ7IuFpc+tnL2etPqZpMRROvNGX8m+1RRxynSK2UyXsFZLpRkl4qWdiFgfVNUoa+1wrzmbVzMcS8iL5aPkr6jqhq0+6KpfuSloXCcwtGdxZ7TZlpR4tzTnOhX+eaZlSurVNGgegWDB9gghG/80IiSzqdNF6an1jW4zgC9RLh/rxbdbDrCE6IIaVMIQIiUm6un1BTSNjHiNpAKO4ViIzq6mTIk1VMf6H3/F9QXujh1CNXTtMlT91FJu76UOn9+oD0TaBlut93EU6K+Q7eSSSz2NiIH2Yeg9tJSp7OFl4Idwqs/ywIDAQAB",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "alarms",
+    "storage",
+    "nativeMessaging"
+  ],
+  "action": {
+    "default_title": "Chạy thử tự động"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

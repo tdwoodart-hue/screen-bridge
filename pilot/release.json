@@ -1,0 +1,8 @@
+{
+  "version": "0.1.2",
+  "files": {
+    "background.js": "a71b08087185858848b8acb606649893dfd0791b72363f688ecbd613737583bc",
+    "pilot.js": "bb82432f706b4dfa637e2db730e857e3b7537976e37886b843a2a972ad37ef1a",
+    "manifest.json": "b956182d3f526b896640060dba51a80dd24f5455ee3847d2144962b74a39a890"
+  }
+}
