@@ -1,0 +1,36 @@
+SCREEN BRIDGE 0.3.0 — WINDOWS
+
+CÀI MỘT LẦN
+Đóng Screen Bridge cũ. Giải nén đầy đủ ZIP, bấm Install.cmd.
+Cài trong %LOCALAPPDATA%\CustomerScreenBridge; shortcut Screen Bridge ngoài Desktop.
+Không cần admin, không thay đổi PowerShell execution policy.
+
+KÍCH HOẠT KÊNH CẬP NHẬT (một lần)
+Tạo repository PUBLIC tên screen-bridge thuộc tài khoản tdwoodart-hue tại https://github.com/new. Có thể tạo README.
+Bấm Publish-initial.cmd và xác nhận Y. Git có thể yêu cầu đăng nhập GitHub hoặc cấu hình danh tính commit.
+Chỉ các file chương trình được publish, không có dữ liệu khách, mật khẩu hoặc cấu hình cá nhân.
+Nếu đã có update.txt hoặc ScreenBridge.cs, script từ chối ghi đè.
+
+TỰ CẬP NHẬT
+Mỗi lần mở bằng shortcut, launcher đọc update.txt từ địa chỉ GitHub cố định qua HTTPS.
+Chỉ tải bản có số phiên bản cao hơn, kiểm tra SHA256 source, biên dịch vào thư mục riêng và kiểm tra phiên bản assembly.
+Chỉ chuyển current.txt sau khi form mới gửi tín hiệu đã mở. Nếu tải/biên dịch/khởi động thất bại, giữ và chạy bản đang cài.
+Không cập nhật khi app đang mở; đóng và mở lại để cập nhật. Không tự đóng app trong khi soạn tin.
+Log ở %LOCALAPPDATA%\CustomerScreenBridge\update.log, không ghi nội dung hội thoại.
+Kênh này chưa dùng chữ ký số độc lập: SHA256 phát hiện sai lệch với manifest, không bảo vệ khỏi tài khoản GitHub bị chiếm. Chỉ cấp quyền ghi repo cho người tin cậy. Không chỉnh manifest/nguồn bằng tay trừ khi phát hành có kiểm tra.
+
+PHÁT HÀNH BẢN SAU
+Sửa ScreenBridge.cs, tăng AssemblyVersion và tiêu đề; tính SHA256 chính xác trên bytes của file. Commit ScreenBridge.cs và update.txt (dạng a.b.c.d|sha256) cùng một lần lên main. Không thay đổi encoding/line endings sau khi tính hash. Giữ .gitattributes.
+Launcher không tự thay thế chính nó; nếu cần sửa launcher, phải phát hành bộ cài mới riêng.
+
+TÙY CHỌN KHỞI ĐỘNG WINDOWS
+Có thể chạy từ Run (Win+R):
+"%LOCALAPPDATA%\CustomerScreenBridge\ScreenBridgeLauncher.exe" --startup-on
+Tắt: dùng --startup-off. Mặc định tắt.
+
+SỬ DỤNG
+Giữ cơ chế v0.2: chọn vùng chat một lần, Ctrl+Alt+1 chụp lại, Ctrl+Alt+2 dán câu trả lời đã copy khi đang focus đúng ô chat; kiểm tra đúng khách rồi tự gửi.
+Chỉ lưu thương hiệu đã chọn. Không lưu hội thoại, không tự gửi và chưa kết nối tự động với ChatGPT.
+
+KIỂM THỬ
+Kiểm tra hash, cấu trúc gói và mã nguồn đã thực hiện; chưa chạy trên Windows thật. Thử bằng hội thoại mô phỏng trước. Kênh cập nhật chưa hoạt động cho tới khi repo được tạo và publish thành công.
