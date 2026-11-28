@@ -38,3 +38,6 @@ Kiểm tra hash, cấu trúc gói và mã nguồn đã thực hiện; chưa ch�
 
 0.4.0 — Gói ChatGPT và kiến thức shop
 Chọn vùng bao gồm tên khách và nội dung tin nhắn, tránh ô nhập và nội dung không liên quan. Chụp lần đầu hoặc Ctrl+Alt+1 sẽ copy ảnh gộp cùng hướng dẫn và kiến thức thương hiệu. Dán vào ChatGPT thường, xem ảnh và tự gửi yêu cầu. Copy đúng câu trả lời, quay lại ô nhập đúng khách, Ctrl+Alt+2. Không tự gửi khách. Có thể sửa kiến thức shop (tối đa 1800 ký tự) riêng từng thương hiệu; lưu local, không đưa lên repo. Giá và chính sách mặc định không có số tiền cố định. Theo dõi vùng thay đổi chỉ dựa trên hình ảnh, xóa bản nháp khi thay đổi ổn định. Không xác minh tuyệt đối danh tính khách, không tự phân loại tin mới hoặc kết nối API AI. Khả năng nhận ảnh gộp, phím tắt và thao tác Windows cần kiểm thử thực tế.
+
+0.5.0 — Chuyển cửa sổ bằng phím tắt
+Mở ChatGPT và Meta ở hai cửa sổ riêng. Ctrl+Alt+3 khi ChatGPT ở trước, xác nhận tên cửa sổ. Chỉ nhớ trong phiên chạy. Chọn vùng hội thoại ban đầu như cũ. Ctrl+Alt+1 khi Meta ở trước: chụp lại, copy gói và yêu cầu Windows chuyển sang ChatGPT. Người dùng kiểm tra cửa sổ, Ctrl+V và tự gửi cho AI. Copy phản hồi, Ctrl+Alt+4 để về cửa sổ khách; kiểm tra khách, bấm ô nhập, Ctrl+Alt+2 để dán. Không tự gửi. Nếu Windows chặn chuyển focus, dùng Alt+Tab. Chưa kiểm thử trên Windows thật.
