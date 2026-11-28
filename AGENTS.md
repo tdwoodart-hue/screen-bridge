@@ -26,3 +26,7 @@ Launcher tải manifest và nguồn, kiểm SHA256, biên dịch, xác nhận ap
 
 ## Bàn giao
 Ghi phiên bản, commit/PR, test đã chạy và kết quả, lỗi/chưa test, thao tác tối thiểu để người dùng tiếp tục. Ưu tiên tự kiểm thử, không yêu cầu khách thật.
+
+## Đánh số phiên bản (SemVer)
+- MAJOR.MINOR.PATCH: PATCH cho sửa lỗi/hiệu chỉnh tương thích; MINOR cho một nhóm tính năng mới tương thích; MAJOR cho thay đổi không tương thích. Với 0.x, chưa cam kết ổn định API; 1.0.0 chỉ khi đạt tiêu chí ổn định đã thống nhất. Không tăng version theo từng commit. AssemblyVersion và update.txt dùng MAJOR.MINOR.PATCH.0; giao diện dùng 3 số. Không giảm số phiên bản đã phát hành.
+- Bản 0.7.1 sửa launcher: lấy SHA nhánh main qua GitHub API, tải manifest và source theo cùng SHA, kiểm hash, thử lại tối đa 3 lần, báo lỗi và giữ phiên bản cũ. App nhúng đúng nguồn launcher đã kiểm thử; nút Khởi động lại biên dịch và thay launcher cũ có backup. Chỉ đổi launcher khi version thấp hơn. Không ghi dữ liệu shop.
