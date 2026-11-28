@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.6.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.7.0.0")]
 namespace CustomerScreenBridge {
  public static class Program {
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -81,7 +81,7 @@ namespace CustomerScreenBridge {
   readonly Label status, target; readonly PictureBox preview; readonly TextBox draft;
   readonly ComboBox brand; readonly Button capture,copyImage,saveImage,paste,copyReply,loadReply,copyBrief,clear;
   readonly Timer timer,watchTimer,quickPasteTimer; Action pending; int remaining; Bitmap crop;
-  readonly Button recapture,watchButton,quickHelp,packButton,profileButton,testButton,priceButton; Form sandbox;
+  readonly Button recapture,watchButton,quickHelp,packButton,profileButton,testButton,priceButton; Form sandbox; readonly Button restartButton,templateButton,quickPriceButton; readonly Label stateLabel; bool closingForRestart;
   uint preparedSequence; bool prepared;
   readonly NotifyIcon tray;
   Rectangle savedWindowRect,relativeRegion; byte[] baseline,previousFrame; int stableChanges;
@@ -91,23 +91,33 @@ namespace CustomerScreenBridge {
 
   IntPtr capturedWindow=IntPtr.Zero; uint capturedPid; string capturedTitle=""; Rectangle capturedBounds; bool keepMinimized=false;
   public Bridge() {
-   Text="Screen Bridge v0.6.0 • Trợ lý trả lời khách"; StartPosition=FormStartPosition.CenterScreen;
-   ClientSize=new Size(810,760); MinimumSize=new Size(650,620); Font=new Font("Segoe UI",10); BackColor=Color.White; ForeColor=ink;
-   TableLayoutPanel root=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(20),ColumnCount=1,RowCount=9};
-   root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-   root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.Percent,56));
-   root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-   root.RowStyles.Add(new RowStyle(SizeType.Percent,44)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-   Controls.Add(root);
-   Label heading=new Label {Text="Trả lời khách hàng",AutoSize=true,Font=new Font("Segoe UI",20,FontStyle.Bold),Margin=new Padding(0,0,0,5)};root.Controls.Add(heading);
-   Label sub=new Label {Text="Ctrl+Alt+1: chụp và chuyển AI • Alt+Ctrl+3: ghi nhớ AI • Alt+Ctrl+4: về khách • Alt+Ctrl+2: dán.",AutoSize=true,ForeColor=muted,Margin=new Padding(0,0,0,12)};root.Controls.Add(sub);
-   FlowLayoutPanel first=Row();capture=Btn("1. Chụp vùng hội thoại",true);copyImage=Btn("Copy ảnh",false);saveImage=Btn("Lưu ảnh…",false);clear=Btn("Xóa ảnh",false);recapture=Btn("Chụp lại",true);watchButton=Btn("Theo dõi: Tắt",false);first.Controls.AddRange(new Control[]{capture,recapture,watchButton,copyImage,saveImage,clear});root.Controls.Add(first);
-   preview=new PictureBox {Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.FromArgb(239,243,246),BorderStyle=BorderStyle.FixedSingle,Margin=new Padding(0,8,0,5)};root.Controls.Add(preview);
-   target=new Label {Text="Chưa chọn cửa sổ khách hàng.",AutoSize=true,MaximumSize=new Size(680,0),ForeColor=muted,Margin=new Padding(0,0,0,8)};root.Controls.Add(target);
-   FlowLayoutPanel second=Row();brand=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Width=150,Margin=new Padding(0,5,8,5)};brand.Items.AddRange(new object[]{"The Luvin","Đôi Khung","Khác"});brand.SelectedIndex=1;try{string pref=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CustomerScreenBridge","brand.txt"); if(System.IO.File.Exists(pref)){int idx=brand.Items.IndexOf(System.IO.File.ReadAllText(pref));if(idx>=0)brand.SelectedIndex=idx;} brand.SelectedIndexChanged+=delegate {try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(pref));System.IO.File.WriteAllText(pref,brand.Text);}catch{}};}catch{}copyBrief=Btn("Copy yêu cầu",false);packButton=Btn("Gói gửi ChatGPT",true);profileButton=Btn("Kiến thức shop",false);loadReply=Btn("Lấy câu trả lời",false);second.Controls.AddRange(new Control[]{brand,packButton,profileButton,copyBrief,loadReply});root.Controls.Add(second);
-   draft=new TextBox {Multiline=true,AcceptsReturn=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,Margin=new Padding(0,8,0,8),MaxLength=12000};root.Controls.Add(draft);
-   FlowLayoutPanel third=Row();copyReply=Btn("Copy câu trả lời",false);paste=Btn("3. Dán vào chat khách",true);quickHelp=Btn("Phím tắt",false);testButton=Btn("Kiểm thử",true);priceButton=Btn("Ảnh bảng giá",false);third.Controls.AddRange(new Control[]{copyReply,paste,priceButton,testButton,quickHelp});root.Controls.Add(third);
-   status=new Label {Text="v0.6.0 · Chọn vùng có tên khách và tin nhắn.",AutoSize=true,MaximumSize=new Size(680,0),ForeColor=muted,Margin=new Padding(0,6,0,0)};root.Controls.Add(status);
+   Text="Screen Bridge v0.7.0 • Trợ lý trả lời khách"; StartPosition=FormStartPosition.CenterScreen;
+   ClientSize=new Size(1120,740); MinimumSize=new Size(860,640); Font=new Font("Segoe UI",10); BackColor=Color.FromArgb(245,247,249); ForeColor=ink;
+   TableLayoutPanel root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(20),ColumnCount=1,RowCount=4,BackColor=BackColor};
+   root.RowStyles.Add(new RowStyle(SizeType.AutoSize));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));Controls.Add(root);
+   TableLayoutPanel header=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,RowCount=1,Margin=new Padding(0,0,0,12)};
+   header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));root.Controls.Add(header);
+   FlowLayoutPanel titleBlock=new FlowLayoutPanel{FlowDirection=FlowDirection.TopDown,AutoSize=true,WrapContents=false,Dock=DockStyle.Fill,Margin=new Padding(0)};
+   titleBlock.Controls.Add(new Label{Text="SCREEN BRIDGE",AutoSize=true,ForeColor=teal,Font=new Font("Segoe UI",9,FontStyle.Bold)});
+   titleBlock.Controls.Add(new Label{Text="Trợ lý bán hàng",AutoSize=true,Font=new Font("Segoe UI",23,FontStyle.Bold),Margin=new Padding(0,0,0,2)});
+   titleBlock.Controls.Add(new Label{Text="Chụp hội thoại, soạn phản hồi và kiểm tra trước khi gửi.",AutoSize=true,ForeColor=muted});header.Controls.Add(titleBlock,0,0);
+   restartButton=Btn("Khởi động lại / Cập nhật",false);restartButton.Anchor=AnchorStyles.Top|AnchorStyles.Right;header.Controls.Add(restartButton,1,0);
+   stateLabel=new Label{Text="SẴN SÀNG  •  Chưa chụp hội thoại",AutoSize=true,Dock=DockStyle.Fill,Padding=new Padding(12,10,12,10),BackColor=Color.FromArgb(232,240,240),ForeColor=teal,Font=new Font("Segoe UI",10,FontStyle.Bold),Margin=new Padding(0,0,0,12)};root.Controls.Add(stateLabel);
+   TableLayoutPanel workspace=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0)};
+   workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,53));workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,47));root.Controls.Add(workspace);
+   TableLayoutPanel left=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Padding=new Padding(14),BackColor=Color.White,Margin=new Padding(0,0,8,0)};
+   left.RowStyles.Add(new RowStyle(SizeType.AutoSize));left.RowStyles.Add(new RowStyle(SizeType.AutoSize));left.RowStyles.Add(new RowStyle(SizeType.Percent,100));left.RowStyles.Add(new RowStyle(SizeType.AutoSize));left.RowStyles.Add(new RowStyle(SizeType.AutoSize));workspace.Controls.Add(left,0,0);
+   left.Controls.Add(SectionHeading("01  Hội thoại khách"));
+   TableLayoutPanel right=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=6,Padding=new Padding(14),BackColor=Color.White,Margin=new Padding(8,0,0,0)};
+   right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));right.RowStyles.Add(new RowStyle(SizeType.AutoSize));workspace.Controls.Add(right,1,0);
+   right.Controls.Add(SectionHeading("02  Phản hồi & tài nguyên"));
+   FlowLayoutPanel first=Row();capture=Btn("1. Chụp vùng hội thoại",true);copyImage=Btn("Copy ảnh",false);saveImage=Btn("Lưu ảnh…",false);clear=Btn("Xóa ảnh",false);recapture=Btn("Chụp lại",true);watchButton=Btn("Theo dõi: Tắt",false);first.Controls.AddRange(new Control[]{capture,recapture,watchButton});left.Controls.Add(first);
+   preview=new PictureBox {Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.FromArgb(239,243,246),BorderStyle=BorderStyle.FixedSingle,Margin=new Padding(0,8,0,5)};left.Controls.Add(preview);
+   target=new Label {Text="Chưa chọn cửa sổ khách hàng.",AutoSize=true,MaximumSize=new Size(360,0),ForeColor=muted,Margin=new Padding(0,0,0,8)};left.Controls.Add(target);FlowLayoutPanel photoTools=Row();photoTools.Controls.AddRange(new Control[]{copyImage,saveImage,clear});left.Controls.Add(photoTools);
+   FlowLayoutPanel second=Row();brand=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Width=150,Margin=new Padding(0,5,8,5)};brand.Items.AddRange(new object[]{"The Luvin","Đôi Khung","Khác"});brand.SelectedIndex=1;try{string pref=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CustomerScreenBridge","brand.txt"); if(System.IO.File.Exists(pref)){int idx=brand.Items.IndexOf(System.IO.File.ReadAllText(pref));if(idx>=0)brand.SelectedIndex=idx;} brand.SelectedIndexChanged+=delegate {try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(pref));System.IO.File.WriteAllText(pref,brand.Text);}catch{}};}catch{}copyBrief=Btn("Copy yêu cầu",false);packButton=Btn("Gói gửi ChatGPT",true);profileButton=Btn("Kiến thức shop",false);loadReply=Btn("Lấy câu trả lời",false);second.Controls.AddRange(new Control[]{brand,profileButton});right.Controls.Add(second);FlowLayoutPanel aiTools=Row();aiTools.Controls.AddRange(new Control[]{packButton,loadReply,copyBrief});right.Controls.Add(aiTools);
+   draft=new TextBox {Multiline=true,AcceptsReturn=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,Margin=new Padding(0,8,0,8),MaxLength=12000};right.Controls.Add(draft);
+   FlowLayoutPanel third=Row();copyReply=Btn("Copy câu trả lời",false);paste=Btn("3. Dán vào chat khách",true);quickHelp=Btn("Phím tắt",false);testButton=Btn("Kiểm thử",true);priceButton=Btn("Ảnh bảng giá",false);templateButton=Btn("Mẫu trả lời",false);quickPriceButton=Btn("Copy bảng giá",false);third.Controls.AddRange(new Control[]{paste,copyReply,templateButton});right.Controls.Add(third);FlowLayoutPanel resources=Row();resources.Controls.AddRange(new Control[]{priceButton,quickPriceButton,testButton,quickHelp});right.Controls.Add(resources);
+   status=new Label {Text="v0.7.0 · Chọn vùng có tên khách và tin nhắn.",AutoSize=true,MaximumSize=new Size(0,0),ForeColor=muted,Margin=new Padding(0,12,0,0),Dock=DockStyle.Fill};root.Controls.Add(status);
    timer=new Timer {Interval=1000};timer.Tick+=Tick;
    watchTimer=new Timer {Interval=1500};watchTimer.Tick+=delegate {WatchTick();};
    quickPasteTimer=new Timer {Interval=100};quickPasteTimer.Tick+=delegate {FinishQuickPaste();};
@@ -124,7 +134,7 @@ namespace CustomerScreenBridge {
    copyBrief.Click+=delegate { TryUi(delegate { Clipboard.SetText(BuildBrief());prepared=false; Say("Đã copy yêu cầu. Dán vào ChatGPT cùng ảnh hội thoại."); }); };
    packButton.Click+=delegate {TryUi(PreparePacket);};
    profileButton.Click+=delegate {TryUi(EditProfile);};
-   testButton.Click+=delegate {TryUi(OpenSandbox);};priceButton.Click+=delegate {TryUi(PriceLibrary);};
+   testButton.Click+=delegate {TryUi(OpenSandbox);};priceButton.Click+=delegate {TryUi(PriceLibrary);};restartButton.Click+=delegate {TryUi(RestartBridge);};templateButton.Click+=delegate {TryUi(ChooseTemplate);};quickPriceButton.Click+=delegate {TryUi(CopyPriceQuick);};
    brand.SelectedIndexChanged+=delegate {InvalidateReply();Say("Đã đổi thương hiệu. Chuẩn bị lại gói gửi ChatGPT.");};
    loadReply.Click+=delegate {TryUi(delegate {if(changed){Say("Hội thoại đã đổi. Chụp lại trước.");return;}if(!Clipboard.ContainsText()){Say("Clipboard chưa có văn bản.");return;}string body,reason;bool price;if(!ParseReply(Clipboard.GetText(),out body,out price,out reason)){draft.Clear();Say(reason);return;}draft.Text=body;Say(price?"Đã lấy câu trả lời; cần gửi kèm ảnh bảng giá.":"Đã lấy câu trả lời. Kiểm tra trước khi dán.");});};
    copyReply.Click+=delegate {TryUi(delegate {string body,reason;bool price;if(!ParseReply(draft.Text,out body,out price,out reason)){Say(reason);return;}Clipboard.SetText(body);Say("Đã copy câu trả lời.");});};
@@ -225,11 +235,38 @@ namespace CustomerScreenBridge {
    }
    preparedSequence=GetClipboardSequenceNumber();prepared=true;draft.Clear();Say("Đã copy ảnh + yêu cầu "+brand.Text+". Sang ChatGPT Ctrl+V, kiểm tra rồi gửi cho AI.");
   }
+  Label SectionHeading(string name){return new Label{Text=name,AutoSize=true,Font=new Font("Segoe UI",13,FontStyle.Bold),Margin=new Padding(0,0,0,10)};}
+  void UpdateState(){if(stateLabel==null)return;string stage=closingForRestart?"ĐANG KHỞI ĐỘNG LẠI":changed?"HỘI THOẠI ĐÃ ĐỔI":quickPastePending?"ĐANG KIỂM TRA TRƯỚC KHI DÁN":prepared?"ĐÃ CHUẨN BỊ GÓI AI":crop!=null?"ĐÃ CHỤP HỘI THOẠI":"SẴN SÀNG";
+   stateLabel.Text=stage+"  •  "+(brand==null?"":brand.Text)+"  •  "+(aiWindow==IntPtr.Zero?"Chưa chọn AI":"Đã chọn cửa sổ AI");
+  }
+  void RestartBridge(){
+   if(closingForRestart)return;
+   if((crop!=null||draft.Text.Trim().Length>0)&&MessageBox.Show(this,"Khởi động lại để kiểm tra cập nhật? Ảnh chụp và bản nháp trong phiên sẽ bị xóa. Kiến thức shop và bảng giá đã lưu vẫn còn.","Screen Bridge",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+   string launcher=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CustomerScreenBridge","ScreenBridgeLauncher.exe");
+   if(!System.IO.File.Exists(launcher)){MessageBox.Show(this,"Không tìm thấy launcher. Mở Screen Bridge bằng shortcut đã cài.","Screen Bridge");return;}
+   string ps=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"System32","WindowsPowerShell","v1.0","powershell.exe");
+   int pid=System.Diagnostics.Process.GetCurrentProcess().Id;
+   string command="Wait-Process -Id "+pid.ToString(System.Globalization.CultureInfo.InvariantCulture)+" -ErrorAction SilentlyContinue; Start-Process -FilePath '"+launcher.Replace("'","''")+"'";
+   string encoded=Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
+   System.Diagnostics.ProcessStartInfo pi=new System.Diagnostics.ProcessStartInfo(ps,"-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand "+encoded){UseShellExecute=false,CreateNoWindow=true};
+   using(System.Diagnostics.Process proc=System.Diagnostics.Process.Start(pi)){if(proc==null)throw new InvalidOperationException("Không khởi động được launcher.");}
+   closingForRestart=true;Say("Đang đóng ứng dụng để launcher kiểm tra bản mới.");if(sandbox!=null&&!sandbox.IsDisposed)sandbox.Close();Close();
+  }
+  void ChooseTemplate(){
+   string[] labels=brand.SelectedIndex==1?new string[]{"Gửi bảng giá","Hỏi khu vực nhận","Kích thước riêng","Hỏi số nam châm"}:new string[]{"Hỏi nhu cầu","Hỏi khu vực nhận"};
+   string[] replies=brand.SelectedIndex==1?new string[]{"Dạ shop gửi bạn bảng giá tham khảo ạ, mỗi bảng đều được tặng kèm 5 nam châm. Bạn đang quan tâm kích thước nào để shop tư vấn thêm nhé!","Dạ bạn cho shop xin khu vực nhận hàng để kiểm tra phí ship nhé!","Dạ shop có nhận làm kích thước riêng ạ. Bạn cần kích thước bao nhiêu để shop báo giá nhé!","Dạ bạn cần thêm khoảng bao nhiêu nam châm để shop tư vấn ạ?"}:new string[]{"Dạ bạn đang cần tìm mẫu nào để shop tư vấn thêm ạ?","Dạ bạn cho shop xin khu vực nhận hàng để kiểm tra phí ship nhé!"};
+   ContextMenuStrip menu=new ContextMenuStrip();for(int i=0;i<labels.Length;i++){int n=i;ToolStripItem item=menu.Items.Add(labels[i]);item.Click+=delegate{draft.Text=replies[n];Say(n==0&&brand.SelectedIndex==1?"Đã chọn mẫu. Nhớ đính kèm bảng giá.":"Đã chọn mẫu. Kiểm tra trước khi gửi.");};}menu.Closed+=delegate{menu.Dispose();};menu.Show(templateButton,new Point(0,templateButton.Height));
+  }
+  void CopyPriceQuick(){
+   string path=PricePath();if(!System.IO.File.Exists(path)){PriceLibrary();return;}
+   using(Image im=Image.FromFile(path))using(Bitmap bmp=new Bitmap(im))Clipboard.SetImage(bmp);
+   prepared=false;Say("Đã copy bảng giá của "+brand.Text+". Kiểm tra đúng khách rồi Ctrl+V; không tự gửi.");
+  }
   FlowLayoutPanel Row(){return new FlowLayoutPanel {AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Fill,WrapContents=true,Margin=new Padding(0)};}
-  Button Btn(string text,bool primary){Button b=new Button {Text=text,AutoSize=true,MinimumSize=new Size(80,38),FlatStyle=FlatStyle.Flat,Padding=new Padding(10,2,10,2),Margin=new Padding(0,3,6,3),BackColor=primary?teal:Color.FromArgb(241,245,247),ForeColor=primary?Color.White:ink};b.FlatAppearance.BorderSize=0;return b;}
-  void Say(string s){status.Text=s;}
+  Button Btn(string text,bool primary){Button b=new Button {Text=text,AutoSize=true,MinimumSize=new Size(80,38),FlatStyle=FlatStyle.Flat,Padding=new Padding(10,2,10,2),Margin=new Padding(0,3,6,3),BackColor=primary?teal:Color.FromArgb(241,245,247),ForeColor=primary?Color.White:ink};b.FlatAppearance.BorderSize=primary?0:1;b.FlatAppearance.BorderColor=Color.FromArgb(224,230,235);b.Cursor=Cursors.Hand;return b;}
+  void Say(string s){status.Text=s;UpdateState();}
   void TryUi(Action f){try{f();}catch(Exception ex){Say("Không thực hiện được: "+ex.Message);}}
-  void RefreshButtons(){bool ready=pending==null&&!quickPastePending&&!modalBusy;capture.Enabled=ready;recapture.Enabled=ready&&capturedWindow!=IntPtr.Zero&&!relativeRegion.IsEmpty;watchButton.Enabled=ready&&capturedWindow!=IntPtr.Zero&&!relativeRegion.IsEmpty;copyImage.Enabled=saveImage.Enabled=clear.Enabled=ready&&crop!=null;copyReply.Enabled=ready&&draft.Text.Trim().Length>0;paste.Enabled=ready&&!changed&&draft.Text.Trim().Length>0;loadReply.Enabled=ready&&!changed;copyBrief.Enabled=profileButton.Enabled=testButton.Enabled=priceButton.Enabled=ready;packButton.Enabled=ready&&crop!=null&&!changed;brand.Enabled=ready;}
+  void RefreshButtons(){bool ready=pending==null&&!quickPastePending&&!modalBusy;capture.Enabled=ready;recapture.Enabled=ready&&capturedWindow!=IntPtr.Zero&&!relativeRegion.IsEmpty;watchButton.Enabled=ready&&capturedWindow!=IntPtr.Zero&&!relativeRegion.IsEmpty;copyImage.Enabled=saveImage.Enabled=clear.Enabled=ready&&crop!=null;copyReply.Enabled=ready&&draft.Text.Trim().Length>0;paste.Enabled=ready&&!changed&&draft.Text.Trim().Length>0;loadReply.Enabled=ready&&!changed;copyBrief.Enabled=profileButton.Enabled=testButton.Enabled=priceButton.Enabled=ready;packButton.Enabled=ready&&crop!=null&&!changed;brand.Enabled=ready;restartButton.Enabled=templateButton.Enabled=quickPriceButton.Enabled=ready;UpdateState();}
   void BeginCountdown(int seconds, Action action,string message){if(pending!=null||quickPastePending||modalBusy)return;remaining=seconds;pending=action;Say(message+" trong "+seconds+" giây.");RefreshButtons();Hide();timer.Start();}
   void Tick(object s,EventArgs e){if(--remaining>0)return;timer.Stop();Action a=pending;pending=null;modalBusy=true;try{if(a!=null)a();}catch(Exception ex){Say("Không thực hiện được: "+ex.Message);}finally{modalBusy=false;if(keepMinimized){keepMinimized=false;WindowState=FormWindowState.Minimized;Show();}else{Show();Activate();}RefreshButtons();}}
   string TitleOf(IntPtr h){StringBuilder b=new StringBuilder(512);GetWindowText(h,b,b.Capacity);return b.ToString();}
@@ -269,7 +306,7 @@ namespace CustomerScreenBridge {
    if(!aiKeyReady)failed+=" Ctrl+Alt+3;";
    if(!returnKeyReady)failed+=" Ctrl+Alt+4;";
    if(failed.Length>0){Say("Phím tắt không đăng ký được:"+failed);MessageBox.Show(this,status.Text+"\r\nĐóng ứng dụng đang chiếm phím hoặc dùng nút chụp.","Screen Bridge",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
-   else Say("v0.6.0 · Cả 4 phím tắt đã đăng ký. Ctrl+Alt+1 tại Meta để chụp hoặc chọn vùng.");
+   else Say("v0.7.0 · Cả 4 phím tắt đã đăng ký. Ctrl+Alt+1 tại Meta để chụp hoặc chọn vùng.");
   }
   void HotkeyNotice(string message){
    Say(message);MessageBox.Show(message,"Screen Bridge",MessageBoxButtons.OK,MessageBoxIcon.Information);
@@ -310,8 +347,8 @@ namespace CustomerScreenBridge {
    if(!ActivateTarget(aiWindow)){HotkeyNotice("Windows không cho chuyển cửa sổ. Gói vẫn trong clipboard; dùng Alt+Tab.");return;}
    Say("Đã yêu cầu chuyển sang AI. Kiểm tra cửa sổ, Ctrl+V rồi tự gửi cho AI.");
   }
-  void ReturnToCustomer(){if(!SameTarget(capturedWindow)||TitleOf(capturedWindow)!=capturedTitle){Say("Không tìm thấy cửa sổ khách ban đầu. Quay lại thủ công.");return;}
-   if(!ActivateTarget(capturedWindow)){Say("Windows không cho chuyển cửa sổ. Dùng Alt+Tab.");return;}
+  void ReturnToCustomer(){if(!SameTarget(capturedWindow)||TitleOf(capturedWindow)!=capturedTitle){HotkeyNotice("Không tìm thấy cửa sổ khách ban đầu. Quay lại thủ công.");return;}
+   if(!ActivateTarget(capturedWindow)){HotkeyNotice("Windows không cho chuyển cửa sổ. Dùng Alt+Tab.");return;}
    Say("Kiểm tra đúng khách, bấm ô nhập và Ctrl+Alt+2. Không tự gửi.");
   }
   bool TryWindowRect(IntPtr h,out Rectangle r){NativeRect nr;r=Rectangle.Empty;if(!GetWindowRect(h,out nr))return false;r=Rectangle.FromLTRB(nr.Left,nr.Top,nr.Right,nr.Bottom);return r.Width>0&&r.Height>0;}

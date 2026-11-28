@@ -1,0 +1,28 @@
+# Screen Bridge — quy tắc phát triển và bàn giao
+
+## Mục tiêu
+Trợ lý Windows cho The Luvin và Doikhung. Giảm thao tác chụp, gửi AI, soạn và dán phản hồi; không tự gửi khách. Không cần khách thật để kiểm thử.
+
+## Quy tắc bắt buộc mỗi lần thay đổi
+1. Đọc mã hiện tại, README.txt và file này; giữ tương thích .NET Framework 4.x / csc.exe cũ.
+2. Phát triển trên nhánh riêng. Tăng AssemblyVersion, tiêu đề và update.txt đồng bộ; SHA256 tính trên bytes chính xác, giữ BOM và line endings.
+3. Chạy GitHub Actions Windows: compile app + launcher, xác minh manifest, chạy bộ lọc phản hồi. Kiểm tra kết quả thật, không ghi PASS khi chưa chạy.
+4. Kiểm thử bằng khách giả lập, không lấy khách thật: quảng cáo, hỏi giá, size riêng, đã báo giá, cảm ơn, phí ship, đổi khách giữa lúc AI trả lời, clipboard sai, bảng giá thiếu, phím tắt bị chiếm, khởi động lại.
+5. Không phát hành lên main nếu build/test thất bại hoặc chưa xác minh; ghi rõ phần chưa kiểm thử thực tế. Kiểm tra thủ công GUI, focus, clipboard và restart trên Windows trước khi tuyên bố ổn định.
+6. Không push Vercel cho dự án Windows này. Không đưa dữ liệu khách, ảnh riêng, token, mật khẩu hoặc hồ sơ local lên repo công khai.
+
+## Quy trình bán hàng Doikhung
+- Dùng cách gọi Doikhung, xưng shop/bạn, ngắn gọn tự nhiên.
+- Khách gửi quảng cáo hoặc hỏi giá: chủ động báo giá, tặng 5 nam châm mỗi bảng, hỏi kích thước; kèm ảnh bảng giá đã xác nhận. Không hỏi lại khách có quan tâm không.
+- Nếu đã báo giá hoặc khách cảm ơn/hẹn lại, KHÔNG CẦN TRẢ LỜI. Nếu thiếu dữ liệu, hỏi khách hoặc chủ shop, không bịa.
+- [BANG_GIA] là chỉ dẫn nội bộ; tuyệt đối không dán vào khách. CẦN CHỦ SHOP cũng không dán.
+- Chỉ lưu cấu hình thương hiệu, bảng giá và kiến thức shop tại máy. Không tự gửi tin nhắn.
+
+## Phím tắt
+Ctrl+Alt+1 chụp/chuyển AI; Ctrl+Alt+2 dán sau khi kiểm tra; Ctrl+Alt+3 đăng ký cửa sổ AI riêng; Ctrl+Alt+4 quay về khách. Nếu Windows chặn focus, chuyển tay. Luôn kiểm tra đúng hội thoại.
+
+## Cập nhật
+Launcher tải manifest và nguồn, kiểm SHA256, biên dịch, xác nhận app mở rồi mới đổi current.txt; giữ bản cũ nếu lỗi. Nút Khởi động lại gọi launcher sau khi tiến trình app thoát. Không sửa launcher nếu không cần. Nhật ký: %LOCALAPPDATA%\CustomerScreenBridge\update.log.
+
+## Bàn giao
+Ghi phiên bản, commit/PR, test đã chạy và kết quả, lỗi/chưa test, thao tác tối thiểu để người dùng tiếp tục. Ưu tiên tự kiểm thử, không yêu cầu khách thật.
