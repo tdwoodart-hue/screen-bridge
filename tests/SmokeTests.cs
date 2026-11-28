@@ -12,7 +12,7 @@ class SmokeTests {
    if(!report.StartsWith("10/10")||report.Contains("FAIL"))return 1;
    Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
    using(Form f=(Form)Activator.CreateInstance(t,true)){
-    if(!f.Text.Contains("0.8.0"))return 2;
+    if(!f.Text.Contains("0.9.0"))return 2;
     Console.WriteLine("PASS: constructor and version");
    }
    byte[] embedded=Convert.FromBase64String((string)t.GetField("LauncherUpgradeSource",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null));
@@ -63,6 +63,24 @@ class SmokeTests {
     if((string)raw.GetValue(form)!=""||(bool)pending.GetValue(form))throw new Exception("Invalidation failed");
    }
    Console.WriteLine("PASS: 5 receive gates and 3 staged reply cases");
+   MethodInfo normalize=t.GetMethod("NormalizeLearned",BindingFlags.Static|BindingFlags.NonPublic);
+   string[] inputs={"Dạ bạn cần kích thước nào ạ?","  Dạ shop gửi bảng giá ạ.  ","","a\nb","KHÔNG CẦN TRẢ LỜI","CẦN CHỦ SHOP: Giá?","Gửi ảnh [BANG_GIA]","Liên hệ 090 123 4567","mail@example.com","https://example.com",new string('a',301),"Size 60x80 cm ạ."};
+   bool[] valid={true,true,false,false,false,false,false,false,false,false,false,true};
+   for(int i=0;i<inputs.Length;i++){object[] p={inputs[i],null,null};if((bool)normalize.Invoke(null,p)!=valid[i])throw new Exception("Learned validation "+i);if(i==1&&(string)p[1]!="Dạ shop gửi bảng giá ạ.")throw new Exception("Trim failed");}
+   MethodInfo pathFor=t.GetMethod("LearnedPathFor",BindingFlags.Static|BindingFlags.NonPublic),save=t.GetMethod("SaveLearned",BindingFlags.Static|BindingFlags.NonPublic),read=t.GetMethod("ReadLearned",BindingFlags.Static|BindingFlags.NonPublic),ctx=t.GetMethod("LearnedContext",BindingFlags.Static|BindingFlags.NonPublic);
+   string dk=(string)pathFor.Invoke(null,new object[]{stage,1}),lv=(string)pathFor.Invoke(null,new object[]{stage,0});
+   save.Invoke(null,new object[]{dk,new string[]{"Mẫu một","Mẫu một","Mẫu hai"}});
+   save.Invoke(null,new object[]{lv,new string[]{"Mẫu Luvin"}});
+   string[] dkItems=(string[])read.Invoke(null,new object[]{dk}),lvItems=(string[])read.Invoke(null,new object[]{lv});
+   if(dkItems.Length!=2||lvItems.Length!=1||lvItems[0]!="Mẫu Luvin")throw new Exception("Persistence or brand isolation");
+   string context=(string)ctx.Invoke(null,new object[]{dkItems});
+   if(!context.Contains("Mẫu một")||!context.Contains("Mẫu hai")||context.Contains("Mẫu Luvin")||!context.Contains("chỉ tham khảo"))throw new Exception("Context isolation");
+   save.Invoke(null,new object[]{dk,new string[0]});if(((string[])read.Invoke(null,new object[]{dk})).Length!=0)throw new Exception("Deletion not persisted");
+   string[] longList=new string[12];for(int i=0;i<longList.Length;i++)longList[i]=i+" "+new string('a',290);
+   string bounded=(string)ctx.Invoke(null,new object[]{longList});if(bounded.Length>1500||!bounded.Contains("11 "))throw new Exception("Context budget or newest priority");
+   try{save.Invoke(null,new object[]{dk,new string[]{"email@example.com"}});throw new Exception("Invalid sample accepted");}catch(TargetInvocationException ex){if(!(ex.InnerException is InvalidOperationException))throw;}
+   if(((string[])read.Invoke(null,new object[]{dk})).Length!=0)throw new Exception("Invalid save mutated file");
+   Console.WriteLine("PASS: 12 learned validation cases; persistence, dedupe, isolation, delete, context budget and rejected save");
    return 0;
   }catch(Exception e){Console.Error.WriteLine(e);return 3;}
   finally{try{if(Directory.Exists(stage))Directory.Delete(stage,true);}catch{}}
