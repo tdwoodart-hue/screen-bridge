@@ -12,7 +12,7 @@ class SmokeTests {
    if(!report.StartsWith("10/10")||report.Contains("FAIL"))return 1;
    Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
    using(Form f=(Form)Activator.CreateInstance(t,true)){
-    if(!f.Text.Contains("0.7.1"))return 2;
+    if(!f.Text.Contains("0.8.0"))return 2;
     Console.WriteLine("PASS: constructor and version");
    }
    byte[] embedded=Convert.FromBase64String((string)t.GetField("LauncherUpgradeSource",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null));
@@ -50,6 +50,19 @@ class SmokeTests {
    try{url.Invoke(null,new object[]{"main","update.txt"});throw new Exception("Unpinned URL accepted");}catch(TargetInvocationException ex){if(!(ex.InnerException is InvalidDataException))throw;}
    try{url.Invoke(null,new object[]{sha,"../Launcher.cs"});throw new Exception("Unexpected filename accepted");}catch(TargetInvocationException ex){if(!(ex.InnerException is InvalidDataException))throw;}
    Console.WriteLine("PASS: reject invalid commit, branch and filename");
+   MethodInfo can=t.GetMethod("CanStage",BindingFlags.Static|BindingFlags.NonPublic);
+   object[][] gates={new object[]{true,false,(uint)12,(uint)13,true},new object[]{false,false,(uint)12,(uint)13,true},new object[]{true,true,(uint)12,(uint)13,true},new object[]{true,false,(uint)12,(uint)12,true},new object[]{true,false,(uint)12,(uint)13,false}};
+   for(int i=0;i<gates.Length;i++)if((bool)can.Invoke(null,gates[i])!=(i==0))throw new Exception("Stage gate "+i);
+   using(Form form=(Form)Activator.CreateInstance(t,true)){
+    MethodInfo stageReply=t.GetMethod("StageReply",BindingFlags.Instance|BindingFlags.NonPublic);
+    FieldInfo pending=t.GetField("pricePending",BindingFlags.Instance|BindingFlags.NonPublic),raw=t.GetField("stagedRaw",BindingFlags.Instance|BindingFlags.NonPublic);
+    if(!(bool)stageReply.Invoke(form,new object[]{"Dạ shop gửi bảng giá.\n[BANG_GIA]"})||!(bool)pending.GetValue(form)||!((string)raw.GetValue(form)).Contains("[BANG_GIA]"))throw new Exception("Stage price reply failed");
+    if((bool)stageReply.Invoke(form,new object[]{"KHÔNG CẦN TRẢ LỜI"})||(bool)pending.GetValue(form)||(string)raw.GetValue(form)!="")throw new Exception("Skip did not clear");
+    if(!(bool)stageReply.Invoke(form,new object[]{"Dạ shop chào bạn."}))throw new Exception("Stage normal failed");
+    t.GetMethod("InvalidateReply",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(form,null);
+    if((string)raw.GetValue(form)!=""||(bool)pending.GetValue(form))throw new Exception("Invalidation failed");
+   }
+   Console.WriteLine("PASS: 5 receive gates and 3 staged reply cases");
    return 0;
   }catch(Exception e){Console.Error.WriteLine(e);return 3;}
   finally{try{if(Directory.Exists(stage))Directory.Delete(stage,true);}catch{}}

@@ -30,3 +30,6 @@ Ghi phiên bản, commit/PR, test đã chạy và kết quả, lỗi/chưa test,
 ## Đánh số phiên bản (SemVer)
 - MAJOR.MINOR.PATCH: PATCH cho sửa lỗi/hiệu chỉnh tương thích; MINOR cho một nhóm tính năng mới tương thích; MAJOR cho thay đổi không tương thích. Với 0.x, chưa cam kết ổn định API; 1.0.0 chỉ khi đạt tiêu chí ổn định đã thống nhất. Không tăng version theo từng commit. AssemblyVersion và update.txt dùng MAJOR.MINOR.PATCH.0; giao diện dùng 3 số. Không giảm số phiên bản đã phát hành.
 - Bản 0.7.1 sửa launcher: lấy SHA nhánh main qua GitHub API, tải manifest và source theo cùng SHA, kiểm hash, thử lại tối đa 3 lần, báo lỗi và giữ phiên bản cũ. App nhúng đúng nguồn launcher đã kiểm thử; nút Khởi động lại biên dịch và thay launcher cũ có backup. Chỉ đổi launcher khi version thấp hơn. Không ghi dữ liệu shop.
+
+## Nhận phản hồi v0.8.0
+Ctrl+Alt+4 từ cửa sổ AI đã đăng ký: nhận văn bản clipboard mới vào phiên hội thoại hiện tại rồi quay về khách. Ctrl+Alt+2 dán nội dung đã nhận nếu cửa sổ/vùng ảnh vẫn hợp lệ; khi bản nháp đã chỉnh, dùng nút dán trong app. Ctrl+Alt+5 copy ảnh bảng giá khi phản hồi đã dán và vùng chưa đổi, người dùng Ctrl+V rồi tự gửi. Nếu gửi văn bản trước hoặc nội dung vùng đổi, dùng thư viện ảnh thủ công. Không tự gửi hoặc tự lấy nội dung cửa sổ AI. Sandbox có thể nhận mẫu và kiểm tra chặn nội bộ mà không cần AI.
