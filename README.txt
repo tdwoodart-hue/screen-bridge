@@ -34,3 +34,7 @@ Chỉ lưu thương hiệu đã chọn. Không lưu hội thoại, không tự g
 
 KIỂM THỬ
 Kiểm tra hash, cấu trúc gói và mã nguồn đã thực hiện; chưa chạy trên Windows thật. Thử bằng hội thoại mô phỏng trước. Kênh cập nhật chưa hoạt động cho tới khi repo được tạo và publish thành công.
+
+
+0.4.0 — Gói ChatGPT và kiến thức shop
+Chọn vùng bao gồm tên khách và nội dung tin nhắn, tránh ô nhập và nội dung không liên quan. Chụp lần đầu hoặc Ctrl+Alt+1 sẽ copy ảnh gộp cùng hướng dẫn và kiến thức thương hiệu. Dán vào ChatGPT thường, xem ảnh và tự gửi yêu cầu. Copy đúng câu trả lời, quay lại ô nhập đúng khách, Ctrl+Alt+2. Không tự gửi khách. Có thể sửa kiến thức shop (tối đa 1800 ký tự) riêng từng thương hiệu; lưu local, không đưa lên repo. Giá và chính sách mặc định không có số tiền cố định. Theo dõi vùng thay đổi chỉ dựa trên hình ảnh, xóa bản nháp khi thay đổi ổn định. Không xác minh tuyệt đối danh tính khách, không tự phân loại tin mới hoặc kết nối API AI. Khả năng nhận ảnh gộp, phím tắt và thao tác Windows cần kiểm thử thực tế.
