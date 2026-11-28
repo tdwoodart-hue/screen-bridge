@@ -16,7 +16,7 @@ jobs:
           $r = Get-Content pilot/release.json -Raw | ConvertFrom-Json
           foreach ($f in $r.files.PSObject.Properties) { if ((Get-FileHash ("pilot/"+$f.Name)).Hash -ne $f.Value) { throw "Hash mismatch" } }
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-          & $csc /nologo /target:exe /codepage:65001 /reference:System.Web.Extensions.dll /reference:System.Core.dll /out:PilotUpdater.exe pilot/Updater.cs
+          & $csc /nologo /target:exe /codepage:65001 /reference:System.Web.Extensions.dll /reference:System.Core.dll /out:PilotUpdater.exe (Join-Path (Get-Location) 'pilot\Updater.cs')
           if ($LASTEXITCODE -ne 0) { throw "Host compile failed" }
           & .\PilotUpdater.exe --self-test
           if ($LASTEXITCODE -ne 0) { throw "Host test failed" }
