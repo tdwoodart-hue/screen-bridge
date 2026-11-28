@@ -44,3 +44,6 @@ Mở ChatGPT và Meta ở hai cửa sổ riêng. Ctrl+Alt+3 khi ChatGPT ở trư
 
 0.5.1 — Khắc phục phím tắt không phản hồi
 Đăng ký từng phím riêng, hiện thông báo nếu phím bị chiếm. Khi ở cửa sổ khách, Ctrl+Alt+1 chụp lại vùng nếu hợp lệ; nếu chưa có vùng hoặc vùng cũ không hợp lệ, mở màn hình chọn vùng ngay. Nếu không thể chuyển cửa sổ AI, hiện lý do và giữ gói trong clipboard. Không tự gửi. Chưa kiểm thử Windows thật.
+
+0.6.0 — Kiểm thử offline, quy tắc bán hàng và thư viện ảnh
+Nút Kiểm thử mở cửa sổ khách giả lập riêng, không có kết nối Meta. Chọn tình huống, Ctrl+Alt+1, kéo vùng tên khách và nội dung (không lấy ô nhập/nút). Bấm Copy mẫu test, focus ô nhập, Ctrl+Alt+2. Gửi giả lập chỉ thay đổi nội dung tại máy. Đổi khách trước khi dán để kiểm tra chặn vùng thay đổi. Tự kiểm tra chạy 10 ca bộ lọc. Có thể dán gói ảnh sang ChatGPT thủ công để đánh giá AI. Ảnh bảng giá lưu PNG local theo thương hiệu, copy rồi dán tay; không gửi tự động. AI được hướng dẫn dùng [BANG_GIA] ở dòng cuối nếu cần kèm ảnh; app bỏ mã và nhắc đính kèm. Chặn KHÔNG CẦN TRẢ LỜI và CẦN CHỦ SHOP. Chưa biên dịch hoặc kiểm thử Windows thật.
