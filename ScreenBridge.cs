@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.3.1.0")]
 namespace CustomerScreenBridge {
  public static class Program {
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -87,7 +87,7 @@ namespace CustomerScreenBridge {
 
   IntPtr capturedWindow=IntPtr.Zero; uint capturedPid; string capturedTitle=""; Rectangle capturedBounds; bool keepMinimized=false;
   public Bridge() {
-   Text="Screen Bridge v0.3.0 • Trợ lý trả lời khách"; StartPosition=FormStartPosition.CenterScreen;
+   Text="Screen Bridge v0.3.1 • Trợ lý trả lời khách"; StartPosition=FormStartPosition.CenterScreen;
    ClientSize=new Size(810,760); MinimumSize=new Size(650,620); Font=new Font("Segoe UI",10); BackColor=Color.White; ForeColor=ink;
    TableLayoutPanel root=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(20),ColumnCount=1,RowCount=9};
    root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -103,7 +103,7 @@ namespace CustomerScreenBridge {
    FlowLayoutPanel second=Row();brand=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Width=150,Margin=new Padding(0,5,8,5)};brand.Items.AddRange(new object[]{"The Luvin","Đôi Khung","Khác"});brand.SelectedIndex=1;try{string pref=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CustomerScreenBridge","brand.txt"); if(System.IO.File.Exists(pref)){int idx=brand.Items.IndexOf(System.IO.File.ReadAllText(pref));if(idx>=0)brand.SelectedIndex=idx;} brand.SelectedIndexChanged+=delegate {try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(pref));System.IO.File.WriteAllText(pref,brand.Text);}catch{}};}catch{}copyBrief=Btn("Copy yêu cầu AI",false);loadReply=Btn("2. Lấy câu trả lời từ clipboard",false);second.Controls.AddRange(new Control[]{brand,copyBrief,loadReply});root.Controls.Add(second);
    draft=new TextBox {Multiline=true,AcceptsReturn=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,Margin=new Padding(0,8,0,8),MaxLength=12000};root.Controls.Add(draft);
    FlowLayoutPanel third=Row();copyReply=Btn("Copy câu trả lời",false);paste=Btn("3. Dán vào chat khách",true);quickHelp=Btn("Phím tắt",false);third.Controls.AddRange(new Control[]{copyReply,paste,quickHelp});root.Controls.Add(third);
-   status=new Label {Text="Sẵn sàng. Chỉ chụp phần hội thoại cần thiết.",AutoSize=true,MaximumSize=new Size(680,0),ForeColor=muted,Margin=new Padding(0,6,0,0)};root.Controls.Add(status);
+   status=new Label {Text="v0.3.1 · Sẵn sàng. Chỉ chụp phần hội thoại cần thiết.",AutoSize=true,MaximumSize=new Size(680,0),ForeColor=muted,Margin=new Padding(0,6,0,0)};root.Controls.Add(status);
    timer=new Timer {Interval=1000};timer.Tick+=Tick;
    watchTimer=new Timer {Interval=1500};watchTimer.Tick+=delegate {WatchTick();};
    quickPasteTimer=new Timer {Interval=100};quickPasteTimer.Tick+=delegate {FinishQuickPaste();};
