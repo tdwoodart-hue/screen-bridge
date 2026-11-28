@@ -41,3 +41,6 @@ Chọn vùng bao gồm tên khách và nội dung tin nhắn, tránh ô nhập v
 
 0.5.0 — Chuyển cửa sổ bằng phím tắt
 Mở ChatGPT và Meta ở hai cửa sổ riêng. Ctrl+Alt+3 khi ChatGPT ở trước, xác nhận tên cửa sổ. Chỉ nhớ trong phiên chạy. Chọn vùng hội thoại ban đầu như cũ. Ctrl+Alt+1 khi Meta ở trước: chụp lại, copy gói và yêu cầu Windows chuyển sang ChatGPT. Người dùng kiểm tra cửa sổ, Ctrl+V và tự gửi cho AI. Copy phản hồi, Ctrl+Alt+4 để về cửa sổ khách; kiểm tra khách, bấm ô nhập, Ctrl+Alt+2 để dán. Không tự gửi. Nếu Windows chặn chuyển focus, dùng Alt+Tab. Chưa kiểm thử trên Windows thật.
+
+0.5.1 — Khắc phục phím tắt không phản hồi
+Đăng ký từng phím riêng, hiện thông báo nếu phím bị chiếm. Khi ở cửa sổ khách, Ctrl+Alt+1 chụp lại vùng nếu hợp lệ; nếu chưa có vùng hoặc vùng cũ không hợp lệ, mở màn hình chọn vùng ngay. Nếu không thể chuyển cửa sổ AI, hiện lý do và giữ gói trong clipboard. Không tự gửi. Chưa kiểm thử Windows thật.

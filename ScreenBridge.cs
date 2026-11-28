@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.5.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.5.1.0")]
 namespace CustomerScreenBridge {
  public static class Program {
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -85,13 +85,13 @@ namespace CustomerScreenBridge {
   uint preparedSequence; bool prepared;
   readonly NotifyIcon tray;
   Rectangle savedWindowRect,relativeRegion; byte[] baseline,previousFrame; int stableChanges;
-  bool watching,changed,quickPastePending,hotkeysReady,modalBusy; DateTime pasteDeadline; string quickText="";
+  bool watching,changed,quickPastePending,modalBusy; DateTime pasteDeadline; string quickText="";
   const int CaptureKey=701,PasteKey=702,AiKey=703,ReturnKey=704,WM_HOTKEY=0x0312;
-  bool routeKeysReady; IntPtr aiWindow=IntPtr.Zero; uint aiPid;
+  bool captureKeyReady,pasteKeyReady,aiKeyReady,returnKeyReady; IntPtr aiWindow=IntPtr.Zero; uint aiPid;
 
   IntPtr capturedWindow=IntPtr.Zero; uint capturedPid; string capturedTitle=""; Rectangle capturedBounds; bool keepMinimized=false;
   public Bridge() {
-   Text="Screen Bridge v0.5.0 • Trợ lý trả lời khách"; StartPosition=FormStartPosition.CenterScreen;
+   Text="Screen Bridge v0.5.1 • Trợ lý trả lời khách"; StartPosition=FormStartPosition.CenterScreen;
    ClientSize=new Size(810,760); MinimumSize=new Size(650,620); Font=new Font("Segoe UI",10); BackColor=Color.White; ForeColor=ink;
    TableLayoutPanel root=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(20),ColumnCount=1,RowCount=9};
    root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -107,7 +107,7 @@ namespace CustomerScreenBridge {
    FlowLayoutPanel second=Row();brand=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Width=150,Margin=new Padding(0,5,8,5)};brand.Items.AddRange(new object[]{"The Luvin","Đôi Khung","Khác"});brand.SelectedIndex=1;try{string pref=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CustomerScreenBridge","brand.txt"); if(System.IO.File.Exists(pref)){int idx=brand.Items.IndexOf(System.IO.File.ReadAllText(pref));if(idx>=0)brand.SelectedIndex=idx;} brand.SelectedIndexChanged+=delegate {try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(pref));System.IO.File.WriteAllText(pref,brand.Text);}catch{}};}catch{}copyBrief=Btn("Copy yêu cầu",false);packButton=Btn("Gói gửi ChatGPT",true);profileButton=Btn("Kiến thức shop",false);loadReply=Btn("Lấy câu trả lời",false);second.Controls.AddRange(new Control[]{brand,packButton,profileButton,copyBrief,loadReply});root.Controls.Add(second);
    draft=new TextBox {Multiline=true,AcceptsReturn=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,Margin=new Padding(0,8,0,8),MaxLength=12000};root.Controls.Add(draft);
    FlowLayoutPanel third=Row();copyReply=Btn("Copy câu trả lời",false);paste=Btn("3. Dán vào chat khách",true);quickHelp=Btn("Phím tắt",false);third.Controls.AddRange(new Control[]{copyReply,paste,quickHelp});root.Controls.Add(third);
-   status=new Label {Text="v0.5.0 · Chọn vùng có tên khách và tin nhắn.",AutoSize=true,MaximumSize=new Size(680,0),ForeColor=muted,Margin=new Padding(0,6,0,0)};root.Controls.Add(status);
+   status=new Label {Text="v0.5.1 · Chọn vùng có tên khách và tin nhắn.",AutoSize=true,MaximumSize=new Size(680,0),ForeColor=muted,Margin=new Padding(0,6,0,0)};root.Controls.Add(status);
    timer=new Timer {Interval=1000};timer.Tick+=Tick;
    watchTimer=new Timer {Interval=1500};watchTimer.Tick+=delegate {WatchTick();};
    quickPasteTimer=new Timer {Interval=100};quickPasteTimer.Tick+=delegate {FinishQuickPaste();};
@@ -182,6 +182,7 @@ namespace CustomerScreenBridge {
   void CaptureRegion(){
    Rectangle bounds=SystemInformation.VirtualScreen;
    IntPtr foregroundBefore=GetForegroundWindow();
+   Rectangle beforeRect;bool beforeValid=ValidTarget(foregroundBefore)&&foregroundBefore!=aiWindow&&TryWindowRect(foregroundBefore,out beforeRect);beforeRect=Rectangle.Empty;if(beforeValid)beforeValid=TryWindowRect(foregroundBefore,out beforeRect);
    using(Bitmap shot=new Bitmap(bounds.Width,bounds.Height,PixelFormat.Format24bppRgb)){
     using(Graphics g=Graphics.FromImage(shot))g.CopyFromScreen(bounds.Location,Point.Empty,bounds.Size,CopyPixelOperation.SourceCopy);
     Rectangle selected;
@@ -191,11 +192,11 @@ namespace CustomerScreenBridge {
     }
     Point center=new Point(bounds.Left+selected.Left+selected.Width/2,bounds.Top+selected.Top+selected.Height/2);
     IntPtr h=RootAt(center);uint pid=0;string title="";
-    if(ValidTarget(h)&&h==foregroundBefore){GetWindowThreadProcessId(h,out pid);title=TitleOf(h);}else h=IntPtr.Zero;
+    if(beforeValid&&ValidTarget(h)&&h==foregroundBefore){GetWindowThreadProcessId(h,out pid);title=TitleOf(h);}else h=IntPtr.Zero;
     Bitmap next=shot.Clone(selected,PixelFormat.Format24bppRgb);
     ClearCapture();crop=next;preview.Image=crop;capturedWindow=h;capturedPid=pid;capturedTitle=title;capturedBounds=new Rectangle(bounds.Left+selected.Left,bounds.Top+selected.Top,selected.Width,selected.Height);
     Rectangle wr;
-    if(h!=IntPtr.Zero&&TryWindowRect(h,out wr)&&wr.Contains(capturedBounds)&&RootAt(capturedBounds.Location)==h&&RootAt(new Point(capturedBounds.Right-1,capturedBounds.Bottom-1))==h){
+    if(h!=IntPtr.Zero&&TryWindowRect(h,out wr)&&wr==beforeRect&&wr.Contains(capturedBounds)&&RootAt(capturedBounds.Location)==h&&RootAt(new Point(capturedBounds.Right-1,capturedBounds.Bottom-1))==h){
      savedWindowRect=wr;relativeRegion=new Rectangle(capturedBounds.X-wr.X,capturedBounds.Y-wr.Y,capturedBounds.Width,capturedBounds.Height);baseline=Fingerprint(crop);
     }
     target.Text=relativeRegion.IsEmpty?"Đã chụp ảnh. Chưa ghi nhớ được vùng; mở đúng cửa sổ và chọn lại hoặc dán tay.":"Vùng đã ghi nhớ: "+title;
@@ -203,13 +204,41 @@ namespace CustomerScreenBridge {
    }
   }
   void RegisterKeys(){
-   bool a=RegisterHotKey(Handle,CaptureKey,0x4003,(uint)Keys.D1),b=RegisterHotKey(Handle,PasteKey,0x4003,(uint)Keys.D2);hotkeysReady=a&&b;
-   bool c=RegisterHotKey(Handle,AiKey,0x4003,(uint)Keys.D3),d=RegisterHotKey(Handle,ReturnKey,0x4003,(uint)Keys.D4);routeKeysReady=c&&d;
-   if(!routeKeysReady){if(c)UnregisterHotKey(Handle,AiKey);if(d)UnregisterHotKey(Handle,ReturnKey);Say("Phím chuyển cửa sổ bị trùng. Dùng Alt+Tab.");}
-   if(!hotkeysReady){if(a)UnregisterHotKey(Handle,CaptureKey);if(b)UnregisterHotKey(Handle,PasteKey);Say("Phím tắt bị trùng hoặc không đăng ký được. Dùng các nút trong app.");}
+   captureKeyReady=RegisterHotKey(Handle,CaptureKey,0x4003,(uint)Keys.D1);
+   pasteKeyReady=RegisterHotKey(Handle,PasteKey,0x4003,(uint)Keys.D2);
+   aiKeyReady=RegisterHotKey(Handle,AiKey,0x4003,(uint)Keys.D3);
+   returnKeyReady=RegisterHotKey(Handle,ReturnKey,0x4003,(uint)Keys.D4);
+   string failed="";
+   if(!captureKeyReady)failed+=" Ctrl+Alt+1;";
+   if(!pasteKeyReady)failed+=" Ctrl+Alt+2;";
+   if(!aiKeyReady)failed+=" Ctrl+Alt+3;";
+   if(!returnKeyReady)failed+=" Ctrl+Alt+4;";
+   if(failed.Length>0){Say("Phím tắt không đăng ký được:"+failed);MessageBox.Show(this,status.Text+"\r\nĐóng ứng dụng đang chiếm phím hoặc dùng nút chụp.","Screen Bridge",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+   else Say("v0.5.1 · Cả 4 phím tắt đã đăng ký. Ctrl+Alt+1 tại Meta để chụp hoặc chọn vùng.");
+  }
+  void HotkeyNotice(string message){
+   Say(message);MessageBox.Show(message,"Screen Bridge",MessageBoxButtons.OK,MessageBoxIcon.Information);
+  }
+  void CaptureShortcut(){
+   if(!ValidTarget(GetForegroundWindow())||GetForegroundWindow()==aiWindow){HotkeyNotice("Mở cửa sổ Meta có tin nhắn khách trước khi nhấn Ctrl+Alt+1.");return;}
+   Rectangle area;prepared=false;preparedSequence=0;
+   if(GetVisibleRegion(out area))RepeatCapture();
+   else {CaptureRegion();}
+   if(!prepared||GetClipboardSequenceNumber()!=preparedSequence){HotkeyNotice(status.Text);return;}
+   if(relativeRegion.IsEmpty||capturedWindow==IntPtr.Zero){HotkeyNotice("Đã copy ảnh, nhưng không nhận diện được cửa sổ khách. Có thể dán tay vào ChatGPT; lần sau hãy chọn vùng nằm hoàn toàn trong cửa sổ Meta.");return;}
+   SwitchToAi();
   }
   protected override void WndProc(ref Message m){
-   if(m.Msg==WM_HOTKEY){int id=m.WParam.ToInt32();if(pending==null&&!quickPastePending&&!modalBusy){if(hotkeysReady&&id==CaptureKey)TryUi(delegate{RepeatCapture();if(prepared&&GetClipboardSequenceNumber()==preparedSequence&&GetForegroundWindow()==capturedWindow)SwitchToAi();});else if(hotkeysReady&&id==PasteKey)TryUi(StartQuickPaste);else if(routeKeysReady&&id==AiKey)TryUi(RememberAi);else if(routeKeysReady&&id==ReturnKey)TryUi(ReturnToCustomer);}return;}
+   if(m.Msg==WM_HOTKEY){int id=m.WParam.ToInt32();
+    if(pending==null&&!quickPastePending&&!modalBusy){
+     try{
+      if(captureKeyReady&&id==CaptureKey){modalBusy=true;try{CaptureShortcut();}finally{modalBusy=false;RefreshButtons();}}
+      else if(pasteKeyReady&&id==PasteKey)StartQuickPaste();
+      else if(aiKeyReady&&id==AiKey)RememberAi();
+      else if(returnKeyReady&&id==ReturnKey)ReturnToCustomer();
+     }catch(Exception ex){HotkeyNotice("Không thực hiện được: "+ex.Message);}
+    }
+    return;}
    base.WndProc(ref m);
   }
   void RememberAi(){
@@ -220,9 +249,9 @@ namespace CustomerScreenBridge {
    try{if(MessageBox.Show("Ghi nhớ cửa sổ này là ChatGPT?\r\n"+title+"\r\nHãy chắc chắn đây là cửa sổ AI riêng, không phải tab trong cùng cửa sổ Meta.","Screen Bridge",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes){uint check;if(!IsWindow(h)||GetWindowThreadProcessId(h,out check)==0||check!=pid){Say("Cửa sổ đã thay đổi.");return;}aiWindow=h;aiPid=pid;Say("Đã ghi nhớ cửa sổ AI trong phiên này.");SetForegroundWindow(h);}}finally{modalBusy=false;RefreshButtons();}
   }
   bool ActivateTarget(IntPtr h){if(IsIconic(h))ShowWindowAsync(h,9);return SetForegroundWindow(h)||GetForegroundWindow()==h;}
-  void SwitchToAi(){uint pid;if(aiWindow==IntPtr.Zero){Say("Đã copy gói. Ghi nhớ ChatGPT bằng Ctrl+Alt+3 hoặc chuyển cửa sổ tay.");return;}
-   if(!ValidTarget(aiWindow)||aiWindow==capturedWindow||GetWindowThreadProcessId(aiWindow,out pid)==0||pid!=aiPid){aiWindow=IntPtr.Zero;Say("Cửa sổ AI đã thay đổi. Đăng ký lại Ctrl+Alt+3. Gói vẫn trong clipboard.");return;}
-   if(!ActivateTarget(aiWindow)){Say("Windows không cho chuyển cửa sổ. Gói vẫn trong clipboard; dùng Alt+Tab.");return;}
+  void SwitchToAi(){uint pid;if(aiWindow==IntPtr.Zero){HotkeyNotice("Đã copy gói. Ghi nhớ ChatGPT bằng Ctrl+Alt+3 hoặc chuyển cửa sổ tay.");return;}
+   if(!ValidTarget(aiWindow)||aiWindow==capturedWindow||GetWindowThreadProcessId(aiWindow,out pid)==0||pid!=aiPid){aiWindow=IntPtr.Zero;HotkeyNotice("Cửa sổ AI đã thay đổi. Đăng ký lại Ctrl+Alt+3. Gói vẫn trong clipboard.");return;}
+   if(!ActivateTarget(aiWindow)){HotkeyNotice("Windows không cho chuyển cửa sổ. Gói vẫn trong clipboard; dùng Alt+Tab.");return;}
    Say("Đã yêu cầu chuyển sang AI. Kiểm tra cửa sổ, Ctrl+V rồi tự gửi cho AI.");
   }
   void ReturnToCustomer(){if(!SameTarget(capturedWindow)||TitleOf(capturedWindow)!=capturedTitle){Say("Không tìm thấy cửa sổ khách ban đầu. Quay lại thủ công.");return;}
@@ -259,8 +288,8 @@ namespace CustomerScreenBridge {
    }}catch{stableChanges=0;previousFrame=null;}
   }
   void StartQuickPaste(){
-   Rectangle area;if(!GetVisibleRegion(out area)||baseline==null||changed){Say("Không dán: vùng hoặc cửa sổ đã thay đổi. Chụp lại và kiểm tra đúng khách.");return;}
-   if(!prepared||GetClipboardSequenceNumber()==preparedSequence){Say("Chưa copy câu trả lời mới từ ChatGPT. Hãy tạo gói AI và copy phản hồi.");return;}
+   Rectangle area;if(!GetVisibleRegion(out area)||baseline==null||changed){HotkeyNotice("Không dán: vùng hoặc cửa sổ đã thay đổi. Chụp lại và kiểm tra đúng khách.");return;}
+   if(!prepared||GetClipboardSequenceNumber()==preparedSequence){HotkeyNotice("Chưa copy câu trả lời mới từ ChatGPT. Hãy tạo gói AI và copy phản hồi.");return;}
    if(!Clipboard.ContainsText()){Say("Clipboard chưa có câu trả lời.");return;}string text=Clipboard.GetText().Trim();if(text.Length==0||text.Length>12000){Say("Clipboard trống hoặc quá dài.");return;}if(text.Equals("KHÔNG CẦN TRẢ LỜI",StringComparison.OrdinalIgnoreCase)){Say("AI đề xuất không cần trả lời.");return;}
    quickText=text;quickPastePending=true;pasteDeadline=DateTime.UtcNow.AddSeconds(2);quickPasteTimer.Start();RefreshButtons();
   }
