@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.7.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.8.0.0")]
 namespace CustomerScreenBridge {
  public static class Program {
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -81,17 +81,17 @@ namespace CustomerScreenBridge {
   readonly Label status, target; readonly PictureBox preview; readonly TextBox draft;
   readonly ComboBox brand; readonly Button capture,copyImage,saveImage,paste,copyReply,loadReply,copyBrief,clear;
   readonly Timer timer,watchTimer,quickPasteTimer; Action pending; int remaining; Bitmap crop;
-  readonly Button recapture,watchButton,quickHelp,packButton,profileButton,testButton,priceButton; Form sandbox; readonly Button restartButton,templateButton,quickPriceButton; readonly Label stateLabel; bool closingForRestart,pricePending;
+  readonly Button recapture,watchButton,quickHelp,packButton,profileButton,testButton,priceButton; Form sandbox; readonly Button restartButton,templateButton,quickPriceButton; readonly Label stateLabel; bool closingForRestart,pricePending,textPasted; string stagedRaw=""; bool quickUsesStage;
   uint preparedSequence; bool prepared;
   readonly NotifyIcon tray;
   Rectangle savedWindowRect,relativeRegion; byte[] baseline,previousFrame; int stableChanges;
   bool watching,changed,quickPastePending,modalBusy; DateTime pasteDeadline; string quickText="";
-  const int CaptureKey=701,PasteKey=702,AiKey=703,ReturnKey=704,WM_HOTKEY=0x0312;
-  bool captureKeyReady,pasteKeyReady,aiKeyReady,returnKeyReady; IntPtr aiWindow=IntPtr.Zero; uint aiPid;
+  const int CaptureKey=701,PasteKey=702,AiKey=703,ReturnKey=704,PriceKey=705,WM_HOTKEY=0x0312;
+  bool captureKeyReady,pasteKeyReady,aiKeyReady,returnKeyReady,priceKeyReady; IntPtr aiWindow=IntPtr.Zero; uint aiPid;
 
   IntPtr capturedWindow=IntPtr.Zero; uint capturedPid; string capturedTitle=""; Rectangle capturedBounds; bool keepMinimized=false;
   public Bridge() {
-   Text="Screen Bridge v0.7.1 • Trợ lý trả lời khách"; StartPosition=FormStartPosition.CenterScreen;
+   Text="Screen Bridge v0.8.0 • Trợ lý trả lời khách"; StartPosition=FormStartPosition.CenterScreen;
    ClientSize=new Size(1120,740); MinimumSize=new Size(860,640); Font=new Font("Segoe UI",10); BackColor=Color.FromArgb(245,247,249); ForeColor=ink;
    TableLayoutPanel root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(20),ColumnCount=1,RowCount=4,BackColor=BackColor};
    root.RowStyles.Add(new RowStyle(SizeType.AutoSize));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));Controls.Add(root);
@@ -117,7 +117,7 @@ namespace CustomerScreenBridge {
    FlowLayoutPanel second=Row();brand=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Width=150,Margin=new Padding(0,5,8,5)};brand.Items.AddRange(new object[]{"The Luvin","Đôi Khung","Khác"});brand.SelectedIndex=1;try{string pref=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CustomerScreenBridge","brand.txt"); if(System.IO.File.Exists(pref)){int idx=brand.Items.IndexOf(System.IO.File.ReadAllText(pref));if(idx>=0)brand.SelectedIndex=idx;} brand.SelectedIndexChanged+=delegate {try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(pref));System.IO.File.WriteAllText(pref,brand.Text);}catch{}};}catch{}copyBrief=Btn("Copy yêu cầu",false);packButton=Btn("Gói gửi ChatGPT",true);profileButton=Btn("Kiến thức shop",false);loadReply=Btn("Lấy câu trả lời",false);second.Controls.AddRange(new Control[]{brand,profileButton});right.Controls.Add(second);FlowLayoutPanel aiTools=Row();aiTools.Controls.AddRange(new Control[]{packButton,loadReply,copyBrief});right.Controls.Add(aiTools);
    draft=new TextBox {Multiline=true,AcceptsReturn=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,Margin=new Padding(0,8,0,8),MaxLength=12000};right.Controls.Add(draft);
    FlowLayoutPanel third=Row();copyReply=Btn("Copy câu trả lời",false);paste=Btn("3. Dán vào chat khách",true);quickHelp=Btn("Phím tắt",false);testButton=Btn("Kiểm thử",true);priceButton=Btn("Ảnh bảng giá",false);templateButton=Btn("Mẫu trả lời",false);quickPriceButton=Btn("Copy bảng giá",false);third.Controls.AddRange(new Control[]{paste,copyReply,templateButton});right.Controls.Add(third);FlowLayoutPanel resources=Row();resources.Controls.AddRange(new Control[]{priceButton,quickPriceButton,testButton,quickHelp});right.Controls.Add(resources);
-   status=new Label {Text="v0.7.1 · Chọn vùng có tên khách và tin nhắn.",AutoSize=true,MaximumSize=new Size(0,0),ForeColor=muted,Margin=new Padding(0,12,0,0),Dock=DockStyle.Fill};root.Controls.Add(status);
+   status=new Label {Text="v0.8.0 · Chọn vùng có tên khách và tin nhắn.",AutoSize=true,MaximumSize=new Size(0,0),ForeColor=muted,Margin=new Padding(0,12,0,0),Dock=DockStyle.Fill};root.Controls.Add(status);
    timer=new Timer {Interval=1000};timer.Tick+=Tick;
    watchTimer=new Timer {Interval=1500};watchTimer.Tick+=delegate {WatchTick();};
    quickPasteTimer=new Timer {Interval=100};quickPasteTimer.Tick+=delegate {FinishQuickPaste();};
@@ -126,7 +126,7 @@ namespace CustomerScreenBridge {
    Shown+=delegate {RegisterKeys();};
    recapture.Click+=delegate {if(capturedWindow!=IntPtr.Zero)BeginCountdown(1,RepeatCapture,"Chụp lại vùng đã chọn");};
    watchButton.Click+=delegate {ToggleWatch();};
-   quickHelp.Click+=delegate {MessageBox.Show(this,"Ctrl+Alt+1: chụp lại vùng có tên khách và copy ảnh kèm yêu cầu AI.\r\nCtrl+Alt+2: copy câu trả lời từ ChatGPT, quay về đúng khách, bấm vào ô nhập rồi nhấn phím tắt. Chỉ dán, không gửi.\r\nCtrl+Alt+3: mở ChatGPT trong cửa sổ riêng rồi đăng ký cửa sổ đó mỗi lần mở Screen Bridge.\r\nCtrl+Alt+1: chụp và chuyển sang cửa sổ AI đã đăng ký; Ctrl+V và tự gửi cho AI.\r\nCtrl+Alt+4: quay về cửa sổ khách đã ghi nhớ. Không dán tự động.\r\nNếu nội dung vùng đã đổi hoặc cửa sổ đổi kích thước, chụp lại trước.\r\nTheo dõi chỉ báo thay đổi hình ảnh khi cửa sổ khách đang hiện phía trước; không nhận biết chắc chắn tin nhắn mới.","Phím tắt");};
+   quickHelp.Click+=delegate {MessageBox.Show(this,"Ctrl+Alt+1: chụp lại vùng có tên khách và copy ảnh kèm yêu cầu AI.\r\nCtrl+Alt+2: copy câu trả lời từ ChatGPT, quay về đúng khách, bấm vào ô nhập rồi nhấn phím tắt. Chỉ dán, không gửi.\r\nCtrl+Alt+3: mở ChatGPT trong cửa sổ riêng rồi đăng ký cửa sổ đó mỗi lần mở Screen Bridge.\r\nCtrl+Alt+1: chụp và chuyển sang cửa sổ AI đã đăng ký; Ctrl+V và tự gửi cho AI.\r\nCtrl+Alt+4: từ ChatGPT, sau khi copy phản hồi, nhận vào app và quay về khách. Ctrl+Alt+2 để dán văn bản. Ctrl+Alt+5: copy bảng giá nếu cần, sau đó Ctrl+V. Không tự gửi.\r\nNếu nội dung vùng đã đổi hoặc cửa sổ đổi kích thước, chụp lại trước.\r\nTheo dõi chỉ báo thay đổi hình ảnh khi cửa sổ khách đang hiện phía trước; không nhận biết chắc chắn tin nhắn mới.","Phím tắt");};
    capture.Click+=delegate { BeginCountdown(1,CaptureRegion,"Chọn vùng hội thoại trên màn hình"); };
    copyImage.Click+=delegate { TryUi(delegate { if(crop==null)return; Clipboard.SetImage(crop);prepared=false; Say("Đã copy ảnh gốc. Dùng Gói gửi ChatGPT để kèm kiến thức shop."); }); };
    saveImage.Click+=delegate { TryUi(delegate { if(crop==null)return; using(SaveFileDialog d=new SaveFileDialog {Filter="PNG (*.png)|*.png",FileName="customer-chat.png"}) if(d.ShowDialog(this)==DialogResult.OK) {crop.Save(d.FileName,ImageFormat.Png); Say("Đã lưu ảnh theo yêu cầu.");} }); };
@@ -136,11 +136,11 @@ namespace CustomerScreenBridge {
    profileButton.Click+=delegate {TryUi(EditProfile);};
    testButton.Click+=delegate {TryUi(OpenSandbox);};priceButton.Click+=delegate {TryUi(PriceLibrary);};restartButton.Click+=delegate {TryUi(RestartBridge);};templateButton.Click+=delegate {TryUi(ChooseTemplate);};quickPriceButton.Click+=delegate {TryUi(CopyPriceQuick);};
    brand.SelectedIndexChanged+=delegate {InvalidateReply();Say("Đã đổi thương hiệu. Chuẩn bị lại gói gửi ChatGPT.");};
-   loadReply.Click+=delegate {TryUi(delegate {if(changed){Say("Hội thoại đã đổi. Chụp lại trước.");return;}if(!Clipboard.ContainsText()){Say("Clipboard chưa có văn bản.");return;}string body,reason;bool price;if(!ParseReply(Clipboard.GetText(),out body,out price,out reason)){pricePending=false;draft.Clear();Say(reason);return;}pricePending=price;draft.Text=body;Say(price?"Đã lấy câu trả lời; cần gửi kèm ảnh bảng giá.":"Đã lấy câu trả lời. Kiểm tra trước khi dán.");});};
+   loadReply.Click+=delegate {TryUi(delegate {if(changed){Say("Hội thoại đã đổi. Chụp lại trước.");return;}if(!Clipboard.ContainsText()){Say("Clipboard chưa có văn bản.");return;}string body,reason;bool price;stagedRaw="";textPasted=false;if(!ParseReply(Clipboard.GetText(),out body,out price,out reason)){pricePending=false;draft.Clear();Say(reason);return;}pricePending=price;draft.Text=body;Say(price?"Đã lấy câu trả lời; cần gửi kèm ảnh bảng giá.":"Đã lấy câu trả lời. Kiểm tra trước khi dán.");});};
    copyReply.Click+=delegate {TryUi(delegate {string body,reason;bool price;if(!ParseReply(draft.Text,out body,out price,out reason)){Say(reason);return;}Clipboard.SetText(body);Say("Đã copy câu trả lời.");});};
    paste.Click+=delegate { StartPaste(); };
    draft.TextChanged+=delegate { RefreshButtons(); };
-   FormClosing+=delegate {timer.Stop();watchTimer.Stop();quickPasteTimer.Stop();pending=null;quickPastePending=false;quickText="";UnregisterHotKey(Handle,CaptureKey);UnregisterHotKey(Handle,PasteKey);UnregisterHotKey(Handle,AiKey);UnregisterHotKey(Handle,ReturnKey);tray.Visible=false;tray.Dispose();if(crop!=null){preview.Image=null;crop.Dispose();crop=null;}timer.Dispose();watchTimer.Dispose();quickPasteTimer.Dispose();};
+   FormClosing+=delegate {timer.Stop();watchTimer.Stop();quickPasteTimer.Stop();pending=null;quickPastePending=false;quickText="";UnregisterHotKey(Handle,CaptureKey);UnregisterHotKey(Handle,PasteKey);UnregisterHotKey(Handle,AiKey);UnregisterHotKey(Handle,ReturnKey);UnregisterHotKey(Handle,PriceKey);tray.Visible=false;tray.Dispose();if(crop!=null){preview.Image=null;crop.Dispose();crop=null;}timer.Dispose();watchTimer.Dispose();quickPasteTimer.Dispose();};
    RefreshButtons();
   }
   string ProfilePath(){string name=brand.SelectedIndex==0?"luvin":brand.SelectedIndex==1?"doikhung":"other";return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CustomerScreenBridge","profile-"+name+".txt");}
@@ -199,13 +199,13 @@ namespace CustomerScreenBridge {
    Label result=new Label{Text="Ô nhập giả lập ở trên, không gửi ra ngoài.",AutoSize=true,MaximumSize=new Size(690,0)};
    FlowLayoutPanel row=Row();Button sample=Btn("Copy mẫu test",true),sent=Btn("Gửi giả lập",false),check=Btn("Tự kiểm tra",false),switchCase=Btn("Đổi khách",false);row.Controls.AddRange(new Control[]{sample,sent,check,switchCase});p.Controls.Add(row);p.Controls.Add(result);
    choice.SelectedIndexChanged+=delegate{conversation.Text=cases[choice.SelectedIndex];composer.Clear();result.Text="Đã đổi tình huống. Chụp lại nếu muốn xử lý khách mới.";};choice.SelectedIndex=0;
-   sample.Click+=delegate{TryUi(delegate{if(capturedWindow!=f.Handle||!prepared){result.Text="Hãy chụp vùng giả lập bằng Ctrl+Alt+1 trước.";return;}Clipboard.SetText(samples[choice.SelectedIndex]);composer.Focus();result.Text="Đã copy mẫu. Nhấn Ctrl+Alt+2; không cần AI hoặc khách thật.";});};
+   sample.Click+=delegate{TryUi(delegate{if(capturedWindow!=f.Handle||!prepared){result.Text="Hãy chụp vùng giả lập bằng Ctrl+Alt+1 trước.";return;}Clipboard.SetText(samples[choice.SelectedIndex]);bool accepted=StageReply(samples[choice.SelectedIndex]);composer.Focus();result.Text=accepted?"Đã nhận mẫu. Nhấn Ctrl+Alt+2; không cần AI hoặc khách thật.":"Đã chặn phản hồi nội bộ. Không có nội dung để dán.";});};
    sent.Click+=delegate{if(composer.Text.Trim().Length==0){result.Text="Ô nhập trống.";return;}conversation.AppendText("\r\n\r\nSHOP (giả lập): "+composer.Text.Trim());composer.Clear();result.Text="Đã gửi giả lập, không có tin nhắn thật.";};
    switchCase.Click+=delegate{choice.SelectedIndex=(choice.SelectedIndex+1)%cases.Length;};
    check.Click+=delegate{MessageBox.Show(f,SelfCheck(),"Kiểm tra bộ lọc");};
    f.Show();IntPtr testHandle=f.Handle;f.FormClosed+=delegate{if(capturedWindow==testHandle)ClearCapture();sandbox=null;};f.Activate();
   }
-  void InvalidateReply(){prepared=false;preparedSequence=0;pricePending=false;draft.Clear();}
+  void InvalidateReply(){prepared=false;preparedSequence=0;pricePending=false;textPasted=false;stagedRaw="";draft.Clear();}
   void EditProfile(){
    using(Form dialog=new Form{Text="Kiến thức shop — "+brand.Text,StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(660,460),MinimumSize=new Size(480,350),Font=Font}){
     TableLayoutPanel layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(14),ColumnCount=1,RowCount=3};
@@ -233,10 +233,10 @@ namespace CustomerScreenBridge {
      Clipboard.SetImage(packet);
     }
    }
-   preparedSequence=GetClipboardSequenceNumber();prepared=true;pricePending=false;draft.Clear();Say("Đã copy ảnh + yêu cầu "+brand.Text+". Sang ChatGPT Ctrl+V, kiểm tra rồi gửi cho AI.");
+   preparedSequence=GetClipboardSequenceNumber();prepared=true;pricePending=false;textPasted=false;stagedRaw="";draft.Clear();Say("Đã copy ảnh + yêu cầu "+brand.Text+". Sang ChatGPT Ctrl+V, kiểm tra rồi gửi cho AI.");
   }
   Label SectionHeading(string name){return new Label{Text=name,AutoSize=true,Font=new Font("Segoe UI",13,FontStyle.Bold),Margin=new Padding(0,0,0,10)};}
-  void UpdateState(){if(stateLabel==null)return;string stage=closingForRestart?"ĐANG KHỞI ĐỘNG LẠI":changed?"HỘI THOẠI ĐÃ ĐỔI":quickPastePending?"ĐANG KIỂM TRA TRƯỚC KHI DÁN":prepared?"ĐÃ CHUẨN BỊ GÓI AI":crop!=null?"ĐÃ CHỤP HỘI THOẠI":"SẴN SÀNG";
+  void UpdateState(){if(stateLabel==null)return;string stage=closingForRestart?"ĐANG KHỞI ĐỘNG LẠI":changed?"HỘI THOẠI ĐÃ ĐỔI":quickPastePending?"ĐANG KIỂM TRA TRƯỚC KHI DÁN":textPasted?"ĐÃ DÁN PHẢN HỒI":stagedRaw.Length>0?"ĐÃ NHẬN PHẢN HỒI":prepared?"ĐÃ CHUẨN BỊ GÓI AI":crop!=null?"ĐÃ CHỤP HỘI THOẠI":"SẴN SÀNG";
    stateLabel.Text=stage+"  •  "+(brand==null?"":brand.Text)+"  •  "+(aiWindow==IntPtr.Zero?"Chưa chọn AI":"Đã chọn cửa sổ AI")+(pricePending?"  •  Cần kèm bảng giá":"");
   }
   static readonly string LauncherUpgradeSource="dXNpbmcgU3lzdGVtOwp1c2luZyBTeXN0ZW0uRGlhZ25vc3RpY3M7CnVzaW5nIFN5c3RlbS5JTzsKdXNpbmcgU3lzdGVtLk5ldDsKdXNpbmcgU3lzdGVtLlJlZmxlY3Rpb247CnVzaW5nIFN5c3RlbS5TZWN1cml0eS5DcnlwdG9ncmFwaHk7CnVzaW5nIFN5c3RlbS5UZXh0Owp1c2luZyBTeXN0ZW0uVGhyZWFkaW5nOwp1c2luZyBTeXN0ZW0uV2luZG93cy5Gb3JtczsKClthc3NlbWJseTogQXNzZW1ibHlWZXJzaW9uKCIwLjcuMS4wIildCmludGVybmFsIHN0YXRpYyBjbGFzcyBMYXVuY2hlciB7CiBjb25zdCBzdHJpbmcgQXBpVXJsPSJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL3Rkd29vZGFydC1odWUvc2NyZWVuLWJyaWRnZS9jb21taXRzL21haW4iOwogY29uc3Qgc3RyaW5nIFJhd0Jhc2U9Imh0dHBzOi8vcmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbS90ZHdvb2RhcnQtaHVlL3NjcmVlbi1icmlkZ2UvIjsKIHN0YXRpYyByZWFkb25seSBzdHJpbmcgUm9vdD1QYXRoLkNvbWJpbmUoRW52aXJvbm1lbnQuR2V0Rm9sZGVyUGF0aChFbnZpcm9ubWVudC5TcGVjaWFsRm9sZGVyLkxvY2FsQXBwbGljYXRpb25EYXRhKSwiQ3VzdG9tZXJTY3JlZW5CcmlkZ2UiKTsKIHN0YXRpYyBzdHJpbmcgTGF1bmNoZXJQYXRoIHtnZXR7cmV0dXJuIFBhdGguQ29tYmluZShSb290LCJTY3JlZW5CcmlkZ2VMYXVuY2hlci5leGUiKTt9fQogc3RhdGljIHN0cmluZyBQb2ludGVyIHtnZXR7cmV0dXJuIFBhdGguQ29tYmluZShSb290LCJjdXJyZW50LnR4dCIpO319CiBzdGF0aWMgc3RyaW5nIFZlcnNpb25zIHtnZXR7cmV0dXJuIFBhdGguQ29tYmluZShSb290LCJ2ZXJzaW9ucyIpO319CiBzdGF0aWMgc3RyaW5nIExvZ1BhdGgge2dldHtyZXR1cm4gUGF0aC5Db21iaW5lKFJvb3QsInVwZGF0ZS5sb2ciKTt9fQogc2VhbGVkIGNsYXNzIFJlbGVhc2UgeyBwdWJsaWMgVmVyc2lvbiBWZXJzaW9uOyBwdWJsaWMgc3RyaW5nIEhhc2g7IH0KIFtTVEFUaHJlYWRdIHN0YXRpYyB2b2lkIE1haW4oc3RyaW5nW10gYXJncyl7CiAgdHJ5IHsgRGlyZWN0b3J5LkNyZWF0ZURpcmVjdG9yeShSb290KTsgRGlyZWN0b3J5LkNyZWF0ZURpcmVjdG9yeShWZXJzaW9ucyk7IGJvb2wgZmlyc3Q7CiAgIHVzaW5nKE11dGV4IG09bmV3IE11dGV4KHRydWUsIkxvY2FsXFxDdXN0b21lclNjcmVlbkJyaWRnZUxhdW5jaGVyIixvdXQgZmlyc3QpKXsKICAgIGlmKCFmaXJzdClyZXR1cm47CiAgICBpZihhcmdzLkxlbmd0aD09MSAmJiBhcmdzWzBdPT0iLS1zdGFydHVwLW9uIil7U2hvcnRjdXQoRW52aXJvbm1lbnQuR2V0Rm9sZGVyUGF0aChFbnZpcm9ubWVudC5TcGVjaWFsRm9sZGVyLlN0YXJ0dXApLHRydWUpO3JldHVybjt9CiAgICBpZihhcmdzLkxlbmd0aD09MSAmJiBhcmdzWzBdPT0iLS1zdGFydHVwLW9mZiIpe1Nob3J0Y3V0KEVudmlyb25tZW50LkdldEZvbGRlclBhdGgoRW52aXJvbm1lbnQuU3BlY2lhbEZvbGRlci5TdGFydHVwKSxmYWxzZSk7cmV0dXJuO30KICAgIGlmKEFwcFJ1bm5pbmcoKSl7TWVzc2FnZUJveC5TaG93KCJTY3JlZW4gQnJpZGdlIMSRYW5nIGNo4bqheS4gxJDDs25nIGPhu61hIHPhu5UgaGnhu4duIHThuqFpIHLhu5NpIG3hu58gbOG6oWkgxJHhu4MgY+G6rXAgbmjhuq10LiIsIlNjcmVlbiBCcmlkZ2UiKTtyZXR1cm47fQogICAgaWYoYXJncy5MZW5ndGg9PTIgJiYgYXJnc1swXT09Ii0taW5zdGFsbCIpe0luc3RhbGwoYXJnc1sxXSk7cmV0dXJuO30KICAgIExhdW5jaFVwZGF0ZSgpOwogICB9CiAgfWNhdGNoKEV4Y2VwdGlvbiBlKXtMb2coIkVycm9yOiAiK2UuTWVzc2FnZSk7TWVzc2FnZUJveC5TaG93KCJLaMO0bmcgbeG7nyDEkcaw4bujYyBTY3JlZW4gQnJpZGdlOiAiK2UuTWVzc2FnZSsiXG5OaOG6rXQga8O9OiAiK0xvZ1BhdGgsIlNjcmVlbiBCcmlkZ2UiKTt9CiB9CiBzdGF0aWMgYm9vbCBBcHBSdW5uaW5nKCl7dHJ5e3VzaW5nKE11dGV4IG09TXV0ZXguT3BlbkV4aXN0aW5nKCJMb2NhbFxcQ3VzdG9tZXJTY3JlZW5CcmlkZ2UtdjAyIikpe2Jvb2wgZnJlZTt0cnl7ZnJlZT1tLldhaXRPbmUoMCk7fWNhdGNoKEFiYW5kb25lZE11dGV4RXhjZXB0aW9uKXtmcmVlPXRydWU7fWlmKGZyZWUpe20uUmVsZWFzZU11dGV4KCk7cmV0dXJuIGZhbHNlO31yZXR1cm4gdHJ1ZTt9fWNhdGNoKFdhaXRIYW5kbGVDYW5ub3RCZU9wZW5lZEV4Y2VwdGlvbil7cmV0dXJuIGZhbHNlO319CiBzdGF0aWMgUmVsZWFzZSBQYXJzZShieXRlW10gYnl0ZXMpe3N0cmluZ1tdIGxpbmVzPUVuY29kaW5nLlVURjguR2V0U3RyaW5nKGJ5dGVzKS5UcmltKCkuU3BsaXQoJ3wnKTtWZXJzaW9uIHY7IGlmKGxpbmVzLkxlbmd0aCE9Mnx8IVZlcnNpb24uVHJ5UGFyc2UobGluZXNbMF0sb3V0IHYpfHx2LlJldmlzaW9uPDB8fHYuTWFqb3I8MHx8di5Ub1N0cmluZygpIT1saW5lc1swXXx8bGluZXNbMV0uTGVuZ3RoIT02NCl0aHJvdyBuZXcgSW52YWxpZERhdGFFeGNlcHRpb24oIk1hbmlmZXN0IGtow7RuZyBo4bujcCBs4buHLiIpO2ZvcmVhY2goY2hhciBjIGluIGxpbmVzWzFdKWlmKCFVcmkuSXNIZXhEaWdpdChjKSl0aHJvdyBuZXcgSW52YWxpZERhdGFFeGNlcHRpb24oIlNIQTI1NiBraMO0bmcgaOG7o3AgbOG7hy4iKTtyZXR1cm4gbmV3IFJlbGVhc2V7VmVyc2lvbj12LEhhc2g9bGluZXNbMV0uVG9Mb3dlckludmFyaWFudCgpfTt9CiBzdGF0aWMgc3RyaW5nIFNoYShieXRlW10gYil7dXNpbmcoU0hBMjU2IGg9U0hBMjU2LkNyZWF0ZSgpKXJldHVybiBCaXRDb252ZXJ0ZXIuVG9TdHJpbmcoaC5Db21wdXRlSGFzaChiKSkuUmVwbGFjZSgiLSIsIiIpLlRvTG93ZXJJbnZhcmlhbnQoKTt9CiBzdGF0aWMgc3RyaW5nIFBhcnNlQ29tbWl0KHN0cmluZyBqc29uKXsKICBTeXN0ZW0uVGV4dC5SZWd1bGFyRXhwcmVzc2lvbnMuTWF0Y2ggbT1TeXN0ZW0uVGV4dC5SZWd1bGFyRXhwcmVzc2lvbnMuUmVnZXguTWF0Y2goanNvbj8/IiIsIl5cXHMqXFx7XFxzKlwic2hhXCJcXHMqOlxccypcIihbMC05YS1mQS1GXXs0MH0pXCIiKTsKICBpZighbS5TdWNjZXNzKXRocm93IG5ldyBJbnZhbGlkRGF0YUV4Y2VwdGlvbigiR2l0SHViIEFQSSBraMO0bmcgdHLhuqMgbcOjIGNvbW1pdCBo4bujcCBs4buHLiIpOwogIHJldHVybiBtLkdyb3Vwc1sxXS5WYWx1ZS5Ub0xvd2VySW52YXJpYW50KCk7CiB9CiBzdGF0aWMgc3RyaW5nIFBpbm5lZFVybChzdHJpbmcgY29tbWl0LHN0cmluZyBmaWxlKXsKICBpZighU3lzdGVtLlRleHQuUmVndWxhckV4cHJlc3Npb25zLlJlZ2V4LklzTWF0Y2goY29tbWl0Pz8iIiwiXFxBWzAtOWEtZl17NDB9XFx6Iil8fChmaWxlIT0idXBkYXRlLnR4dCImJmZpbGUhPSJTY3JlZW5CcmlkZ2UuY3MiKSl0aHJvdyBuZXcgSW52YWxpZERhdGFFeGNlcHRpb24oIsSQxrDhu51uZyBk4bqrbiBj4bqtcCBuaOG6rXQga2jDtG5nIGjhu6NwIGzhu4cuIik7CiAgcmV0dXJuIFJhd0Jhc2UrY29tbWl0KyIvIitmaWxlOwogfQogc3RhdGljIGJ5dGVbXSBEb3dubG9hZChzdHJpbmcgdXJsLGludCBsaW1pdCl7CiAgU2VydmljZVBvaW50TWFuYWdlci5TZWN1cml0eVByb3RvY29sPShTZWN1cml0eVByb3RvY29sVHlwZSkzMDcyO0h0dHBXZWJSZXF1ZXN0IHJlcT0oSHR0cFdlYlJlcXVlc3QpV2ViUmVxdWVzdC5DcmVhdGUodXJsKyI/dD0iK0RhdGVUaW1lLlV0Y05vdy5UaWNrcyk7CiAgcmVxLkFsbG93QXV0b1JlZGlyZWN0PWZhbHNlO3JlcS5UaW1lb3V0PTgwMDA7cmVxLlJlYWRXcml0ZVRpbWVvdXQ9ODAwMDtyZXEuVXNlckFnZW50PSJDdXN0b21lclNjcmVlbkJyaWRnZS1VcGRhdGVyLzIiO3JlcS5DYWNoZVBvbGljeT1uZXcgU3lzdGVtLk5ldC5DYWNoZS5SZXF1ZXN0Q2FjaGVQb2xpY3koU3lzdGVtLk5ldC5DYWNoZS5SZXF1ZXN0Q2FjaGVMZXZlbC5Ob0NhY2hlTm9TdG9yZSk7CiAgaWYodXJsLlN0YXJ0c1dpdGgoQXBpVXJsLFN0cmluZ0NvbXBhcmlzb24uT3JkaW5hbCkpcmVxLkFjY2VwdD0iYXBwbGljYXRpb24vdm5kLmdpdGh1Yitqc29uIjsKICB1c2luZyhIdHRwV2ViUmVzcG9uc2Ugcj0oSHR0cFdlYlJlc3BvbnNlKXJlcS5HZXRSZXNwb25zZSgpKXtpZihyLlN0YXR1c0NvZGUhPUh0dHBTdGF0dXNDb2RlLk9LfHxyLkNvbnRlbnRMZW5ndGg+bGltaXQpdGhyb3cgbmV3IElPRXhjZXB0aW9uKCJU4bqjaSBj4bqtcCBuaOG6rXQgdGjhuqV0IGLhuqFpLiIpO3VzaW5nKFN0cmVhbSBzdD1yLkdldFJlc3BvbnNlU3RyZWFtKCkpdXNpbmcoTWVtb3J5U3RyZWFtIG1zPW5ldyBNZW1vcnlTdHJlYW0oKSl7Ynl0ZVtdIGJ1Zj1uZXcgYnl0ZVs4MTkyXTtpbnQgbjt3aGlsZSgobj1zdC5SZWFkKGJ1ZiwwLGJ1Zi5MZW5ndGgpKT4wKXtpZihtcy5MZW5ndGgrbj5saW1pdCl0aHJvdyBuZXcgSU9FeGNlcHRpb24oIlThu4dwIHbGsOG7o3QgZ2nhu5tpIGjhuqFuLiIpO21zLldyaXRlKGJ1ZiwwLG4pO31yZXR1cm4gbXMuVG9BcnJheSgpO319CiB9CiBzZWFsZWQgY2xhc3MgUGFja2FnZSB7cHVibGljIFJlbGVhc2UgUmVsZWFzZTtwdWJsaWMgYnl0ZVtdIFNvdXJjZTt9CiBzdGF0aWMgUGFja2FnZSBGZXRjaExhdGVzdChWZXJzaW9uIG9sZCl7CiAgRXhjZXB0aW9uIGxhc3Q9bnVsbDsKICBmb3IoaW50IGF0dGVtcHQ9MTthdHRlbXB0PD0zO2F0dGVtcHQrKyl7CiAgIHRyeXsKICAgIHN0cmluZyBjb21taXQ9UGFyc2VDb21taXQoRW5jb2RpbmcuVVRGOC5HZXRTdHJpbmcoRG93bmxvYWQoQXBpVXJsLDEwNDg1NzYpKSk7CiAgICBSZWxlYXNlIHI9UGFyc2UoRG93bmxvYWQoUGlubmVkVXJsKGNvbW1pdCwidXBkYXRlLnR4dCIpLDEwMjQpKTsKICAgIExvZygiQ2hlY2tlZCBjb21taXQgIitjb21taXQrIiB2ZXJzaW9uICIrci5WZXJzaW9uKyI7IGluc3RhbGxlZCAiK29sZCk7CiAgICBpZihyLlZlcnNpb248PW9sZClyZXR1cm4gbmV3IFBhY2thZ2V7UmVsZWFzZT1yfTsKICAgIGJ5dGVbXSBzb3VyY2U9RG93bmxvYWQoUGlubmVkVXJsKGNvbW1pdCwiU2NyZWVuQnJpZGdlLmNzIiksNTI0Mjg4KTsKICAgIGlmKFNoYShzb3VyY2UpIT1yLkhhc2gpdGhyb3cgbmV3IEludmFsaWREYXRhRXhjZXB0aW9uKCJTSEEyNTYga2jDtG5nIGto4bubcC4iKTsKICAgIHJldHVybiBuZXcgUGFja2FnZXtSZWxlYXNlPXIsU291cmNlPXNvdXJjZX07CiAgIH1jYXRjaChFeGNlcHRpb24gZXgpe2xhc3Q9ZXg7TG9nKCJVcGRhdGUgYXR0ZW1wdCAiK2F0dGVtcHQrIjogIitleC5NZXNzYWdlKTtpZihhdHRlbXB0PDMpVGhyZWFkLlNsZWVwKDEwMDAqYXR0ZW1wdCk7fQogIH0KICB0aHJvdyBuZXcgSU9FeGNlcHRpb24oIktow7RuZyB04bqjaSDEkcaw4bujYyBi4bqjbiBj4bqtcCBuaOG6rXQgc2F1IDMgbOG6p246ICIrKGxhc3Q9PW51bGw/IiI6bGFzdC5NZXNzYWdlKSxsYXN0KTsKIH0KIHN0YXRpYyBWZXJzaW9uIEN1cnJlbnQoKXt0cnl7VmVyc2lvbiB2O2lmKFZlcnNpb24uVHJ5UGFyc2UoRmlsZS5SZWFkQWxsVGV4dChQb2ludGVyKS5UcmltKCksb3V0IHYpJiZ2LlJldmlzaW9uPj0wJiZGaWxlLkV4aXN0cyhFeGUodikpKXJldHVybiB2O31jYXRjaHt9cmV0dXJuIG51bGw7fQogc3RhdGljIHN0cmluZyBFeGUoVmVyc2lvbiB2KXtyZXR1cm4gUGF0aC5Db21iaW5lKFZlcnNpb25zLHYuVG9TdHJpbmcoKSwiU2NyZWVuQnJpZGdlLmV4ZSIpO30KIHN0YXRpYyB2b2lkIFNldEN1cnJlbnQoVmVyc2lvbiB2KXtzdHJpbmcgdG1wPVBvaW50ZXIrIi5uZXciO0ZpbGUuV3JpdGVBbGxUZXh0KHRtcCx2LlRvU3RyaW5nKCkpO2lmKEZpbGUuRXhpc3RzKFBvaW50ZXIpKUZpbGUuUmVwbGFjZSh0bXAsUG9pbnRlcixQb2ludGVyKyIuYmFrIik7ZWxzZSBGaWxlLk1vdmUodG1wLFBvaW50ZXIpO30KIHN0YXRpYyB2b2lkIENvbXBpbGUoUmVsZWFzZSByLGJ5dGVbXSBzb3VyY2UpewogIGlmKFNoYShzb3VyY2UpIT1yLkhhc2gpdGhyb3cgbmV3IEludmFsaWREYXRhRXhjZXB0aW9uKCJTSEEyNTYga2jDtG5nIGto4bubcDsga2jDtG5nIGNo4bqheSBi4bqjbiB04bqjaSB24buBLiIpOwogIHN0cmluZyBzdGFnZT1QYXRoLkNvbWJpbmUoVmVyc2lvbnMsInN0YWdlLSIrR3VpZC5OZXdHdWlkKCkuVG9TdHJpbmcoIk4iKSk7RGlyZWN0b3J5LkNyZWF0ZURpcmVjdG9yeShzdGFnZSk7CiAgdHJ5e3N0cmluZyBjcz1QYXRoLkNvbWJpbmUoc3RhZ2UsIlNjcmVlbkJyaWRnZS5jcyIpLGV4ZT1QYXRoLkNvbWJpbmUoc3RhZ2UsIlNjcmVlbkJyaWRnZS5leGUiKTtGaWxlLldyaXRlQWxsQnl0ZXMoY3Msc291cmNlKTsKICAgc3RyaW5nIHdpbj1FbnZpcm9ubWVudC5HZXRGb2xkZXJQYXRoKEVudmlyb25tZW50LlNwZWNpYWxGb2xkZXIuV2luZG93cyk7c3RyaW5nIGNzYz1QYXRoLkNvbWJpbmUod2luLCJNaWNyb3NvZnQuTkVUXFxGcmFtZXdvcms2NFxcdjQuMC4zMDMxOVxcY3NjLmV4ZSIpO2lmKCFGaWxlLkV4aXN0cyhjc2MpKWNzYz1QYXRoLkNvbWJpbmUod2luLCJNaWNyb3NvZnQuTkVUXFxGcmFtZXdvcmtcXHY0LjAuMzAzMTlcXGNzYy5leGUiKTtpZighRmlsZS5FeGlzdHMoY3NjKSl0aHJvdyBuZXcgSU9FeGNlcHRpb24oIktow7RuZyB0w6xtIHRo4bqleSB0csOsbmggYmnDqm4gZOG7i2NoIC5ORVQgRnJhbWV3b3JrLiIpOwogICBzdHJpbmcgYXJncz0iL25vbG9nbyAvdGFyZ2V0OndpbmV4ZSAvY29kZXBhZ2U6NjUwMDEgL291dDpcIiIrZXhlKyJcIiAvcmVmZXJlbmNlOlN5c3RlbS5kbGwgL3JlZmVyZW5jZTpTeXN0ZW0uQ29yZS5kbGwgL3JlZmVyZW5jZTpTeXN0ZW0uRHJhd2luZy5kbGwgL3JlZmVyZW5jZTpTeXN0ZW0uV2luZG93cy5Gb3Jtcy5kbGwgXCIiK2NzKyJcIiI7CiAgIFByb2Nlc3NTdGFydEluZm8gcGk9bmV3IFByb2Nlc3NTdGFydEluZm8oY3NjLGFyZ3Mpe1VzZVNoZWxsRXhlY3V0ZT1mYWxzZSxDcmVhdGVOb1dpbmRvdz10cnVlLFJlZGlyZWN0U3RhbmRhcmRPdXRwdXQ9dHJ1ZSxSZWRpcmVjdFN0YW5kYXJkRXJyb3I9dHJ1ZX07CiAgIHVzaW5nKFByb2Nlc3MgcD1Qcm9jZXNzLlN0YXJ0KHBpKSl7U3RyaW5nQnVpbGRlciBvdXRwdXQ9bmV3IFN0cmluZ0J1aWxkZXIoKTtwLk91dHB1dERhdGFSZWNlaXZlZCs9ZGVsZWdhdGUob2JqZWN0IHNlbmRlcixEYXRhUmVjZWl2ZWRFdmVudEFyZ3MgZSl7aWYoZS5EYXRhIT1udWxsKWxvY2sob3V0cHV0KW91dHB1dC5BcHBlbmRMaW5lKGUuRGF0YSk7fTtwLkVycm9yRGF0YVJlY2VpdmVkKz1kZWxlZ2F0ZShvYmplY3Qgc2VuZGVyLERhdGFSZWNlaXZlZEV2ZW50QXJncyBlKXtpZihlLkRhdGEhPW51bGwpbG9jayhvdXRwdXQpb3V0cHV0LkFwcGVuZExpbmUoZS5EYXRhKTt9O3AuQmVnaW5PdXRwdXRSZWFkTGluZSgpO3AuQmVnaW5FcnJvclJlYWRMaW5lKCk7aWYoIXAuV2FpdEZvckV4aXQoMzAwMDApKXt0cnl7cC5LaWxsKCk7fWNhdGNoe310aHJvdyBuZXcgSU9FeGNlcHRpb24oIkJpw6puIGThu4tjaCBxdcOhIHRo4budaSBnaWFuLiIpO31wLldhaXRGb3JFeGl0KCk7aWYocC5FeGl0Q29kZSE9MCl0aHJvdyBuZXcgSU9FeGNlcHRpb24oIkJpw6puIGThu4tjaCBs4buXaTogIitvdXRwdXQuVG9TdHJpbmcoKSk7fQogICBpZihBc3NlbWJseU5hbWUuR2V0QXNzZW1ibHlOYW1lKGV4ZSkuVmVyc2lvbiE9ci5WZXJzaW9uKXRocm93IG5ldyBJbnZhbGlkRGF0YUV4Y2VwdGlvbigiUGhpw6puIGLhuqNuIOG7qW5nIGThu6VuZyBraMO0bmcga2jhu5twIG1hbmlmZXN0LiIpOwogICBzdHJpbmcgZmluYWw9UGF0aC5Db21iaW5lKFZlcnNpb25zLHIuVmVyc2lvbi5Ub1N0cmluZygpKTtpZihEaXJlY3RvcnkuRXhpc3RzKGZpbmFsKSlEaXJlY3RvcnkuRGVsZXRlKGZpbmFsLHRydWUpO0RpcmVjdG9yeS5Nb3ZlKHN0YWdlLGZpbmFsKTsKICB9ZmluYWxseXtpZihEaXJlY3RvcnkuRXhpc3RzKHN0YWdlKSl0cnl7RGlyZWN0b3J5LkRlbGV0ZShzdGFnZSx0cnVlKTt9Y2F0Y2h7fX0KIH0KIHN0YXRpYyBib29sIFN0YXJ0SGVhbHRoeShWZXJzaW9uIHYpe3N0cmluZyBtYXJrZXI9UGF0aC5Db21iaW5lKFJvb3QsInJlYWR5LSIrR3VpZC5OZXdHdWlkKCkuVG9TdHJpbmcoIk4iKSsiLnR4dCIpO3RyeXt1c2luZyhQcm9jZXNzIHA9UHJvY2Vzcy5TdGFydChuZXcgUHJvY2Vzc1N0YXJ0SW5mbyhFeGUodiksIi0tcmVhZHkgXCIiK21hcmtlcisiXCIiKXtVc2VTaGVsbEV4ZWN1dGU9ZmFsc2UsV29ya2luZ0RpcmVjdG9yeT1QYXRoLkdldERpcmVjdG9yeU5hbWUoRXhlKHYpKX0pKXtTdG9wd2F0Y2ggc3c9U3RvcHdhdGNoLlN0YXJ0TmV3KCk7d2hpbGUoc3cuRWxhcHNlZE1pbGxpc2Vjb25kczwxNTAwMCl7aWYocC5IYXNFeGl0ZWQpcmV0dXJuIGZhbHNlO2lmKEZpbGUuRXhpc3RzKG1hcmtlcikpe1RocmVhZC5TbGVlcCg2MDApO3JldHVybiAhcC5IYXNFeGl0ZWQ7fVRocmVhZC5TbGVlcCgxMDApO31pZighcC5IYXNFeGl0ZWQpe3RyeXtwLktpbGwoKTtwLldhaXRGb3JFeGl0KDMwMDApO31jYXRjaHt9fXJldHVybiBmYWxzZTt9fWNhdGNoKEV4Y2VwdGlvbiBlKXtMb2coIkxhdW5jaCBlcnJvcjogIitlLk1lc3NhZ2UpO3JldHVybiBmYWxzZTt9ZmluYWxseXt0cnl7RmlsZS5EZWxldGUobWFya2VyKTt9Y2F0Y2h7fX19CiBzdGF0aWMgdm9pZCBMYXVuY2hVcGRhdGUoKXtWZXJzaW9uIG9sZD1DdXJyZW50KCk7aWYob2xkPT1udWxsKXRocm93IG5ldyBJT0V4Y2VwdGlvbigiQ2jGsGEgY8OgaSBi4bqjbiDhu6luZyBk4bulbmcgaOG7o3AgbOG7hy4gQ2jhuqF5IEluc3RhbGwuY21kIGzhuqduIMSR4bqndS4iKTsKICBzdHJpbmcgd2FybmluZz1udWxsOwogIHRyeXtQYWNrYWdlIHA9RmV0Y2hMYXRlc3Qob2xkKTtSZWxlYXNlIHI9cC5SZWxlYXNlO2lmKHIuVmVyc2lvbj5vbGQpe0xvZygiRG93bmxvYWRpbmcgIityLlZlcnNpb24pO0NvbXBpbGUocixwLlNvdXJjZSk7aWYoU3RhcnRIZWFsdGh5KHIuVmVyc2lvbikpe1NldEN1cnJlbnQoci5WZXJzaW9uKTtMb2coIlVwZGF0ZWQgdG8gIityLlZlcnNpb24pO3JldHVybjt9d2FybmluZz0iQuG6o24gIityLlZlcnNpb24rIiBraMO0bmcga2jhu59pIMSR4buZbmcgxJHGsOG7o2MuIjtMb2coIk5ldyB2ZXJzaW9uIGRpZCBub3Qgc3RhcnQ7IHVzaW5nICIrb2xkKTt9fQogIGNhdGNoKEV4Y2VwdGlvbiBlKXt3YXJuaW5nPWUuTWVzc2FnZTtMb2coIlVwZGF0ZSBza2lwcGVkOiAiK2UuTWVzc2FnZSk7fQogIGlmKCFBcHBSdW5uaW5nKCkmJiFTdGFydEhlYWx0aHkob2xkKSl0aHJvdyBuZXcgSU9FeGNlcHRpb24oIkLhuqNuIMSRYW5nIGPDoGkga2jDtG5nIGto4bufaSDEkeG7mW5nIMSRxrDhu6NjLiBYZW0gdXBkYXRlLmxvZy4iKTsKICBpZih3YXJuaW5nIT1udWxsKU1lc3NhZ2VCb3guU2hvdygixJBhbmcgZMO5bmcgYuG6o24gIitvbGQrIi5cclxuIit3YXJuaW5nKyJcclxuQ8OzIHRo4buDIHRo4butIGzhuqFpIGLhurFuZyBuw7p0IEto4bufaSDEkeG7mW5nIGzhuqFpIC8gQ+G6rXAgbmjhuq10LlxyXG5OaOG6rXQga8O9OiAiK0xvZ1BhdGgsIlNjcmVlbiBCcmlkZ2Ug4oCUIEPhuq1wIG5o4bqtdCIsTWVzc2FnZUJveEJ1dHRvbnMuT0ssTWVzc2FnZUJveEljb24uV2FybmluZyk7CiB9CiBzdGF0aWMgdm9pZCBJbnN0YWxsKHN0cmluZyBmb2xkZXIpe1ZlcnNpb24gb2xkPUN1cnJlbnQoKTtSZWxlYXNlIHI9UGFyc2UoRmlsZS5SZWFkQWxsQnl0ZXMoUGF0aC5Db21iaW5lKGZvbGRlciwidXBkYXRlLnR4dCIpKSk7aWYob2xkIT1udWxsJiZvbGQ+PXIuVmVyc2lvbil7U2hvcnRjdXQoRW52aXJvbm1lbnQuR2V0Rm9sZGVyUGF0aChFbnZpcm9ubWVudC5TcGVjaWFsRm9sZGVyLkRlc2t0b3BEaXJlY3RvcnkpLHRydWUpO0xhdW5jaFVwZGF0ZSgpO3JldHVybjt9CiAgQ29tcGlsZShyLEZpbGUuUmVhZEFsbEJ5dGVzKFBhdGguQ29tYmluZShmb2xkZXIsIlNjcmVlbkJyaWRnZS5jcyIpKSk7CiAgc3RyaW5nIGhlcmU9QXNzZW1ibHkuR2V0RXhlY3V0aW5nQXNzZW1ibHkoKS5Mb2NhdGlvbjtpZighc3RyaW5nLkVxdWFscyhoZXJlLExhdW5jaGVyUGF0aCxTdHJpbmdDb21wYXJpc29uLk9yZGluYWxJZ25vcmVDYXNlKSlGaWxlLkNvcHkoaGVyZSxMYXVuY2hlclBhdGgsdHJ1ZSk7CiAgU2hvcnRjdXQoRW52aXJvbm1lbnQuR2V0Rm9sZGVyUGF0aChFbnZpcm9ubWVudC5TcGVjaWFsRm9sZGVyLkRlc2t0b3BEaXJlY3RvcnkpLHRydWUpOwogIHN0cmluZyBwcm9ncmFtcz1FbnZpcm9ubWVudC5HZXRGb2xkZXJQYXRoKEVudmlyb25tZW50LlNwZWNpYWxGb2xkZXIuUHJvZ3JhbXMpO2lmKERpcmVjdG9yeS5FeGlzdHMocHJvZ3JhbXMpKVNob3J0Y3V0KHByb2dyYW1zLHRydWUpOwogIGlmKCFTdGFydEhlYWx0aHkoci5WZXJzaW9uKSl7aWYob2xkIT1udWxsJiZTdGFydEhlYWx0aHkob2xkKSl7TG9nKCJJbnN0YWxsIHN0YXJ0dXAgZmFpbGVkOyBrZXB0ICIrb2xkKTtyZXR1cm47fXRocm93IG5ldyBJT0V4Y2VwdGlvbigiQuG6o24gbeG7m2kga2jDtG5nIGto4bufaSDEkeG7mW5nIMSRxrDhu6NjLiIpO30KICBTZXRDdXJyZW50KHIuVmVyc2lvbik7TG9nKCJJbnN0YWxsZWQgIityLlZlcnNpb24pOwogfQogc3RhdGljIHZvaWQgU2hvcnRjdXQoc3RyaW5nIGRpcixib29sIGVuYWJsZWQpe2lmKHN0cmluZy5Jc051bGxPckVtcHR5KGRpcil8fCFEaXJlY3RvcnkuRXhpc3RzKGRpcikpcmV0dXJuO3N0cmluZyBwYXRoPVBhdGguQ29tYmluZShkaXIsIlNjcmVlbiBCcmlkZ2UubG5rIik7aWYoIWVuYWJsZWQpe2lmKEZpbGUuRXhpc3RzKHBhdGgpKUZpbGUuRGVsZXRlKHBhdGgpO3JldHVybjt9VHlwZSB0PVR5cGUuR2V0VHlwZUZyb21Qcm9nSUQoIldTY3JpcHQuU2hlbGwiKTtvYmplY3Qgc2hlbGw9QWN0aXZhdG9yLkNyZWF0ZUluc3RhbmNlKHQpO29iamVjdCBsaW5rPXQuSW52b2tlTWVtYmVyKCJDcmVhdGVTaG9ydGN1dCIsQmluZGluZ0ZsYWdzLkludm9rZU1ldGhvZCxudWxsLHNoZWxsLG5ldyBvYmplY3RbXXtwYXRofSk7VHlwZSBsdD1saW5rLkdldFR5cGUoKTtsdC5JbnZva2VNZW1iZXIoIlRhcmdldFBhdGgiLEJpbmRpbmdGbGFncy5TZXRQcm9wZXJ0eSxudWxsLGxpbmssbmV3IG9iamVjdFtde0xhdW5jaGVyUGF0aH0pO2x0Lkludm9rZU1lbWJlcigiV29ya2luZ0RpcmVjdG9yeSIsQmluZGluZ0ZsYWdzLlNldFByb3BlcnR5LG51bGwsbGluayxuZXcgb2JqZWN0W117Um9vdH0pO2x0Lkludm9rZU1lbWJlcigiRGVzY3JpcHRpb24iLEJpbmRpbmdGbGFncy5TZXRQcm9wZXJ0eSxudWxsLGxpbmssbmV3IG9iamVjdFtdeyJTY3JlZW4gQnJpZGdlIC0gY3VzdG9tZXIgcmVwbHkgYXNzaXN0YW50In0pO2x0Lkludm9rZU1lbWJlcigiU2F2ZSIsQmluZGluZ0ZsYWdzLkludm9rZU1ldGhvZCxudWxsLGxpbmssbnVsbCk7fQogc3RhdGljIHZvaWQgTG9nKHN0cmluZyBzKXt0cnl7aWYoRmlsZS5FeGlzdHMoTG9nUGF0aCkmJm5ldyBGaWxlSW5mbyhMb2dQYXRoKS5MZW5ndGg+MTMxMDcyKUZpbGUuRGVsZXRlKExvZ1BhdGgpO0ZpbGUuQXBwZW5kQWxsVGV4dChMb2dQYXRoLERhdGVUaW1lLk5vdy5Ub1N0cmluZygicyIpKyIgIitzK0Vudmlyb25tZW50Lk5ld0xpbmUpO31jYXRjaHt9fQp9Cg==";
@@ -286,7 +286,7 @@ namespace CustomerScreenBridge {
   void ChooseTemplate(){
    string[] labels=brand.SelectedIndex==1?new string[]{"Gửi bảng giá","Hỏi khu vực nhận","Kích thước riêng","Hỏi số nam châm"}:new string[]{"Hỏi nhu cầu","Hỏi khu vực nhận"};
    string[] replies=brand.SelectedIndex==1?new string[]{"Dạ shop gửi bạn bảng giá tham khảo ạ, mỗi bảng đều được tặng kèm 5 nam châm. Bạn đang quan tâm kích thước nào để shop tư vấn thêm nhé!","Dạ bạn cho shop xin khu vực nhận hàng để kiểm tra phí ship nhé!","Dạ shop có nhận làm kích thước riêng ạ. Bạn cần kích thước bao nhiêu để shop báo giá nhé!","Dạ bạn cần thêm khoảng bao nhiêu nam châm để shop tư vấn ạ?"}:new string[]{"Dạ bạn đang cần tìm mẫu nào để shop tư vấn thêm ạ?","Dạ bạn cho shop xin khu vực nhận hàng để kiểm tra phí ship nhé!"};
-   ContextMenuStrip menu=new ContextMenuStrip();for(int i=0;i<labels.Length;i++){int n=i;ToolStripItem item=menu.Items.Add(labels[i]);item.Click+=delegate{pricePending=n==0&&brand.SelectedIndex==1;draft.Text=replies[n];Say(pricePending?"Đã chọn mẫu. Nhớ đính kèm bảng giá.":"Đã chọn mẫu. Kiểm tra trước khi gửi.");};}menu.Closed+=delegate{menu.Dispose();};menu.Show(templateButton,new Point(0,templateButton.Height));
+   ContextMenuStrip menu=new ContextMenuStrip();for(int i=0;i<labels.Length;i++){int n=i;ToolStripItem item=menu.Items.Add(labels[i]);item.Click+=delegate{stagedRaw="";textPasted=false;pricePending=n==0&&brand.SelectedIndex==1;draft.Text=replies[n];Say(pricePending?"Đã chọn mẫu. Nhớ đính kèm bảng giá.":"Đã chọn mẫu. Kiểm tra trước khi gửi.");};}menu.Closed+=delegate{menu.Dispose();};menu.Show(templateButton,new Point(0,templateButton.Height));
   }
   void CopyPriceQuick(){
    string path=PricePath();if(!System.IO.File.Exists(path)){PriceLibrary();return;}
@@ -301,7 +301,7 @@ namespace CustomerScreenBridge {
   void BeginCountdown(int seconds, Action action,string message){if(pending!=null||quickPastePending||modalBusy)return;remaining=seconds;pending=action;Say(message+" trong "+seconds+" giây.");RefreshButtons();Hide();timer.Start();}
   void Tick(object s,EventArgs e){if(--remaining>0)return;timer.Stop();Action a=pending;pending=null;modalBusy=true;try{if(a!=null)a();}catch(Exception ex){Say("Không thực hiện được: "+ex.Message);}finally{modalBusy=false;if(keepMinimized){keepMinimized=false;WindowState=FormWindowState.Minimized;Show();}else{Show();Activate();}RefreshButtons();}}
   string TitleOf(IntPtr h){StringBuilder b=new StringBuilder(512);GetWindowText(h,b,b.Capacity);return b.ToString();}
-  void ClearCapture(){StopWatch();pricePending=false;prepared=false;preparedSequence=0;relativeRegion=Rectangle.Empty;baseline=null;previousFrame=null;changed=false;draft.Clear();preview.Image=null;if(crop!=null)crop.Dispose();crop=null;capturedWindow=IntPtr.Zero;capturedPid=0;capturedTitle="";target.Text="Chưa chọn cửa sổ khách hàng.";RefreshButtons();}
+  void ClearCapture(){StopWatch();pricePending=false;textPasted=false;stagedRaw="";prepared=false;preparedSequence=0;relativeRegion=Rectangle.Empty;baseline=null;previousFrame=null;changed=false;draft.Clear();preview.Image=null;if(crop!=null)crop.Dispose();crop=null;capturedWindow=IntPtr.Zero;capturedPid=0;capturedTitle="";target.Text="Chưa chọn cửa sổ khách hàng.";RefreshButtons();}
   void CaptureRegion(){
    Rectangle bounds=SystemInformation.VirtualScreen;
    IntPtr foregroundBefore=GetForegroundWindow();
@@ -331,13 +331,15 @@ namespace CustomerScreenBridge {
    pasteKeyReady=RegisterHotKey(Handle,PasteKey,0x4003,(uint)Keys.D2);
    aiKeyReady=RegisterHotKey(Handle,AiKey,0x4003,(uint)Keys.D3);
    returnKeyReady=RegisterHotKey(Handle,ReturnKey,0x4003,(uint)Keys.D4);
+   priceKeyReady=RegisterHotKey(Handle,PriceKey,0x4003,(uint)Keys.D5);
    string failed="";
    if(!captureKeyReady)failed+=" Ctrl+Alt+1;";
    if(!pasteKeyReady)failed+=" Ctrl+Alt+2;";
    if(!aiKeyReady)failed+=" Ctrl+Alt+3;";
    if(!returnKeyReady)failed+=" Ctrl+Alt+4;";
+   if(!priceKeyReady)failed+=" Ctrl+Alt+5;";
    if(failed.Length>0){Say("Phím tắt không đăng ký được:"+failed+" Đóng ứng dụng đang chiếm phím hoặc dùng nút chụp.");}
-   else Say("v0.7.1 · Cả 4 phím tắt đã đăng ký. Ctrl+Alt+1 tại Meta để chụp hoặc chọn vùng.");
+   else Say("v0.8.0 · Cả 5 phím tắt đã đăng ký. Ctrl+Alt+1 tại Meta để chụp hoặc chọn vùng.");
   }
   void HotkeyNotice(string message){
    Say(message);MessageBox.Show(message,"Screen Bridge",MessageBoxButtons.OK,MessageBoxIcon.Information);
@@ -359,7 +361,8 @@ namespace CustomerScreenBridge {
       if(captureKeyReady&&id==CaptureKey){modalBusy=true;try{CaptureShortcut();}finally{modalBusy=false;RefreshButtons();}}
       else if(pasteKeyReady&&id==PasteKey)StartQuickPaste();
       else if(aiKeyReady&&id==AiKey)RememberAi();
-      else if(returnKeyReady&&id==ReturnKey)ReturnToCustomer();
+      else if(returnKeyReady&&id==ReturnKey)ReceiveAndReturn();
+      else if(priceKeyReady&&id==PriceKey)PriceShortcut();
      }catch(Exception ex){HotkeyNotice("Không thực hiện được: "+ex.Message);}
     }
     return;}
@@ -378,9 +381,34 @@ namespace CustomerScreenBridge {
    if(!ActivateTarget(aiWindow)){HotkeyNotice("Windows không cho chuyển cửa sổ. Gói vẫn trong clipboard; dùng Alt+Tab.");return;}
    Say("Đã yêu cầu chuyển sang AI. Kiểm tra cửa sổ, Ctrl+V rồi tự gửi cho AI.");
   }
+  static bool CanStage(bool packetPrepared,bool conversationChanged,uint packetSequence,uint clipboardSequence,bool inAiWindow){return packetPrepared&&!conversationChanged&&packetSequence!=clipboardSequence&&inAiWindow;}
+  bool StageReply(string raw){
+   string body,reason;bool price;
+   stagedRaw="";textPasted=false;pricePending=false;draft.Clear();
+   if(!ParseReply(raw,out body,out price,out reason)){prepared=false;Say(reason);return false;}
+   stagedRaw=raw.Trim();pricePending=price;draft.Text=body;Say(price?"Đã nhận phản hồi, cần kèm ảnh bảng giá.":"Đã nhận phản hồi. Kiểm tra rồi dán.");return true;
+  }
+  void ReceiveAndReturn(){
+   uint pid=0;IntPtr foreground=GetForegroundWindow();
+   bool fromAi=aiWindow!=IntPtr.Zero&&foreground==aiWindow&&GetWindowThreadProcessId(foreground,out pid)!=0&&pid==aiPid;
+   if(CanStage(prepared,changed,preparedSequence,GetClipboardSequenceNumber(),fromAi)&&Clipboard.ContainsText()){
+    bool accepted=StageReply(Clipboard.GetText());
+    if(!accepted){string reason=status.Text;ReturnToCustomer();HotkeyNotice(reason);return;}
+   }
+   ReturnToCustomer();
+  }
+  void PriceShortcut(){
+   if(!pricePending||!textPasted){HotkeyNotice("Chưa có phản hồi đã dán cần kèm bảng giá.");return;}
+   Rectangle area;if(!GetVisibleRegion(out area)||baseline==null||changed){HotkeyNotice("Không copy bảng giá tự động: cửa sổ hoặc vùng đã đổi. Kiểm tra đúng khách và dùng thư viện ảnh thủ công.");return;}
+   using(Bitmap b=Grab(area)){if(Difference(baseline,Fingerprint(b))>=0.004){HotkeyNotice("Vùng hội thoại đã thay đổi. Kiểm tra đúng khách và dùng thư viện ảnh thủ công.");return;}}
+   if(sandbox!=null&&!sandbox.IsDisposed&&capturedWindow==sandbox.Handle){HotkeyNotice("Đây là khách giả lập. Không copy bảng giá thật vào môi trường test.");return;}
+   string path=PricePath();if(!System.IO.File.Exists(path)){HotkeyNotice("Chưa lưu ảnh bảng giá cho thương hiệu này. Mở Screen Bridge > Ảnh bảng giá.");return;}
+   using(Image im=Image.FromFile(path))using(Bitmap bmp=new Bitmap(im))Clipboard.SetImage(bmp);
+   Say("Đã copy ảnh bảng giá. Bấm Ctrl+V trong đúng ô chat để đính kèm; chưa gửi ảnh.");
+  }
   void ReturnToCustomer(){if(!SameTarget(capturedWindow)||TitleOf(capturedWindow)!=capturedTitle){HotkeyNotice("Không tìm thấy cửa sổ khách ban đầu. Quay lại thủ công.");return;}
    if(!ActivateTarget(capturedWindow)){HotkeyNotice("Windows không cho chuyển cửa sổ. Dùng Alt+Tab.");return;}
-   Say("Kiểm tra đúng khách, bấm ô nhập và Ctrl+Alt+2. Không tự gửi.");
+   Say(stagedRaw.Length>0?"Đã nhận phản hồi. Kiểm tra đúng khách, bấm ô nhập và Ctrl+Alt+2.":"Kiểm tra đúng khách, bấm ô nhập và Ctrl+Alt+2. Không tự gửi.");
   }
   bool TryWindowRect(IntPtr h,out Rectangle r){NativeRect nr;r=Rectangle.Empty;if(!GetWindowRect(h,out nr))return false;r=Rectangle.FromLTRB(nr.Left,nr.Top,nr.Right,nr.Bottom);return r.Width>0&&r.Height>0;}
   bool GetVisibleRegion(out Rectangle area){
@@ -413,20 +441,28 @@ namespace CustomerScreenBridge {
   }
   void StartQuickPaste(){
    Rectangle area;if(!GetVisibleRegion(out area)||baseline==null||changed){HotkeyNotice("Không dán: vùng hoặc cửa sổ đã thay đổi. Chụp lại và kiểm tra đúng khách.");return;}
-   if(!prepared||GetClipboardSequenceNumber()==preparedSequence){HotkeyNotice("Chưa copy câu trả lời mới từ ChatGPT. Hãy tạo gói AI và copy phản hồi.");return;}
-   if(!Clipboard.ContainsText()){HotkeyNotice("Clipboard chưa có câu trả lời.");return;}string text=Clipboard.GetText().Trim();string body,reason;bool price;if(!ParseReply(text,out body,out price,out reason)){HotkeyNotice(reason);return;}
+   if(!prepared){HotkeyNotice("Chưa có gói hội thoại hợp lệ hoặc phản hồi đã dán. Chụp lại trước.");return;}
+   string text;
+   quickUsesStage=stagedRaw.Length>0;
+   if(quickUsesStage)text=stagedRaw;
+   else{
+    if(GetClipboardSequenceNumber()==preparedSequence||!Clipboard.ContainsText()){HotkeyNotice("Chưa copy câu trả lời mới từ ChatGPT.");return;}
+    text=Clipboard.GetText().Trim();
+   }
+   string body,reason;bool price;if(!ParseReply(text,out body,out price,out reason)){HotkeyNotice(reason);return;}
+   if(quickUsesStage&&draft.Text.Replace("\r\n","\n")!=body.Replace("\r\n","\n")){HotkeyNotice("Bản nháp đã chỉnh sửa. Dùng nút Dán vào chat khách để dán bản đã chỉnh.");return;}
    quickText=text;quickPastePending=true;pasteDeadline=DateTime.UtcNow.AddSeconds(2);quickPasteTimer.Start();RefreshButtons();
   }
   void FinishQuickPaste(){
    if(DateTime.UtcNow>pasteDeadline){EndQuickPaste();HotkeyNotice("Đã hủy dán: phím tắt chưa được nhả.");return;}
    if((GetAsyncKeyState(0x11)&0x8000)!=0||(GetAsyncKeyState(0x12)&0x8000)!=0||(GetAsyncKeyState((int)Keys.D2)&0x8000)!=0)return;
-   quickPasteTimer.Stop();try{Rectangle area;if(!GetVisibleRegion(out area)||changed||!Clipboard.ContainsText()||Clipboard.GetText().Trim()!=quickText){HotkeyNotice("Đã hủy dán: cửa sổ hoặc clipboard thay đổi.");return;}
+   quickPasteTimer.Stop();try{Rectangle area;if(!GetVisibleRegion(out area)||changed||(!quickUsesStage&&(!Clipboard.ContainsText()||Clipboard.GetText().Trim()!=quickText))||(quickUsesStage&&stagedRaw!=quickText)){HotkeyNotice("Đã hủy dán: cửa sổ hoặc phản hồi thay đổi.");return;}
     using(Bitmap b=Grab(area)){if(Difference(baseline,Fingerprint(b))>=0.004){HotkeyNotice("Đã hủy dán: vùng hội thoại đổi. Chụp lại để tránh nhầm khách.");return;}}
     if(GetForegroundWindow()!=capturedWindow){HotkeyNotice("Đã hủy dán: mất focus.");return;}
-    string body,reason;bool price;if(!ParseReply(quickText,out body,out price,out reason)){HotkeyNotice(reason);return;}if(body!=quickText)Clipboard.SetText(body);SendKeys.SendWait("^v");pricePending=price;draft.Text=body;prepared=false;Say(price?"Đã dán văn bản. Cần gửi kèm ảnh bảng giá.":"Đã thực hiện Ctrl+V. Kiểm tra rồi tự gửi.");if(price)HotkeyNotice("Đã dán văn bản (không dán mã nội bộ). Cần kèm ảnh bảng giá: mở Screen Bridge > Ảnh bảng giá > Copy ảnh rồi dán vào đúng khách. Nếu đang test thì không gửi thật.");
+    string body,reason;bool price;if(!ParseReply(quickText,out body,out price,out reason)){HotkeyNotice(reason);return;}if(quickUsesStage||body!=quickText)Clipboard.SetText(body);SendKeys.SendWait("^v");pricePending=price;textPasted=true;stagedRaw="";draft.Text=body;prepared=false;Say(price?"Đã dán văn bản. Cần gửi kèm ảnh bảng giá.":"Đã thực hiện Ctrl+V. Kiểm tra rồi tự gửi.");if(price)HotkeyNotice("Đã dán văn bản (không dán mã nội bộ). Cần kèm ảnh bảng giá: Ctrl+Alt+5 để copy, sau đó Ctrl+V vào đúng ô chat. Nếu vùng đã đổi, dùng thư viện ảnh thủ công. Nếu đang test thì không gửi thật.");
    }catch(Exception ex){HotkeyNotice("Không dán được: "+ex.Message);}finally{EndQuickPaste();}
   }
-  void EndQuickPaste(){quickPasteTimer.Stop();quickText="";quickPastePending=false;RefreshButtons();}
+  void EndQuickPaste(){quickPasteTimer.Stop();quickText="";quickUsesStage=false;quickPastePending=false;RefreshButtons();}
   bool SameTarget(IntPtr h){uint pid;GetWindowThreadProcessId(h,out pid);return ValidTarget(h)&&h==capturedWindow&&pid==capturedPid;}
   void ManualPaste(string reason){keepMinimized=true;Say(reason+" Câu trả lời đã copy; bấm ô nhập rồi Ctrl+V.");}
   void StartPaste(){
@@ -460,7 +496,7 @@ namespace CustomerScreenBridge {
      System.Threading.Thread.Sleep(200);
      if(!SameTarget(GetForegroundWindow())||!SameTarget(RootAt(picked))){ManualPaste("Cửa sổ thay đổi sau khi chọn ô nhập.");return;}
      Clipboard.SetText(text);SendKeys.SendWait("^v");
-     prepared=false;keepMinimized=true;Say(pricePending?"Đã dán văn bản. Cần đính kèm bảng giá.":"Đã thực hiện Ctrl+V. Kiểm tra đúng khách và nội dung trước khi tự gửi.");
+     prepared=false;textPasted=true;stagedRaw="";keepMinimized=true;Say(pricePending?"Đã dán văn bản. Cần đính kèm bảng giá.":"Đã thực hiện Ctrl+V. Kiểm tra đúng khách và nội dung trước khi tự gửi.");
     },"Chọn ô nhập tin nhắn để dán");
    });
   }

@@ -51,3 +51,5 @@ Nút Kiểm thử mở cửa sổ khách giả lập riêng, không có kết n�
 0.7.0 — Workspace hai cột, trạng thái, nút khởi động lại gọi launcher sau khi app thoát, mẫu trả lời nhanh và copy bảng giá nhanh. Xem AGENTS.md để biết quy trình kiểm thử và phát hành. Bản ứng viên cần qua Windows CI trước khi đưa lên main.
 
 0.7.1 — Vá lỗi cập nhật: launcher đọc commit main qua GitHub API, tải manifest/source theo commit, kiểm SHA256, thử lại và hiện lỗi khi giữ bản cũ. Nút Khởi động lại từ app 0.7.1 nâng cấp launcher đã cài một lần, có backup. Sau khi lên 0.7.1, bấm Khởi động lại để hoàn tất migration. Trạng thái cần kèm bảng giá tồn tại trong phiên khi lấy phản hồi/mẫu; xóa khi đổi hội thoại hoặc thương hiệu. Không tự gửi. Kiểm tra thực tế trên Windows trước khi tuyên bố ổn định.
+
+0.8.0 — Nhận phản hồi vào phiên hiện tại bằng Ctrl+Alt+4 từ cửa sổ ChatGPT, dán bằng Ctrl+Alt+2, Ctrl+Alt+5 copy ảnh bảng giá nếu phù hợp và vùng hội thoại chưa đổi. Bản nháp đã nhận không bị thay bởi clipboard mới. Chế độ khách giả lập nhận mẫu trực tiếp. Không tự gửi; không tự xác minh tuyệt đối danh tính hoặc ô nhập. Launcher giữ 0.7.1.
