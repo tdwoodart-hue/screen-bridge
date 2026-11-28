@@ -33,3 +33,6 @@ Ghi phiên bản, commit/PR, test đã chạy và kết quả, lỗi/chưa test,
 
 ## Nhận phản hồi v0.8.0
 Ctrl+Alt+4 từ cửa sổ AI đã đăng ký: nhận văn bản clipboard mới vào phiên hội thoại hiện tại rồi quay về khách. Ctrl+Alt+2 dán nội dung đã nhận nếu cửa sổ/vùng ảnh vẫn hợp lệ; khi bản nháp đã chỉnh, dùng nút dán trong app. Ctrl+Alt+5 copy ảnh bảng giá khi phản hồi đã dán và vùng chưa đổi, người dùng Ctrl+V rồi tự gửi. Nếu gửi văn bản trước hoặc nội dung vùng đổi, dùng thư viện ảnh thủ công. Không tự gửi hoặc tự lấy nội dung cửa sổ AI. Sandbox có thể nhận mẫu và kiểm tra chặn nội bộ mà không cần AI.
+
+## Mẫu phong cách v0.9.0
+Chỉ lưu mẫu dùng chung do chủ shop chủ động duyệt. Nút Học mẫu trả lời cho phép lấy bản nháp, chỉnh bỏ tên/địa chỉ/mã đơn/thông tin riêng, thêm/sửa/xóa, rồi xác nhận lưu. Tối đa 12 mẫu mỗi thương hiệu, 300 ký tự/mẫu. Bộ lọc email/điện thoại/liên kết chỉ hỗ trợ, không bảo đảm ẩn danh. Mẫu local nhưng sẽ được đưa vào gói ChatGPT khi người dùng gửi ảnh. Chỉ dùng làm ví dụ văn phong, không thay quy tắc giá/chính sách hiện hành. Không huấn luyện mô hình hoặc tự thu thập lịch sử khách. Kiểm tra cô lập thương hiệu, xóa, dữ liệu lỗi, giới hạn prompt và thao tác lưu.
