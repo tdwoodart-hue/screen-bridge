@@ -21,6 +21,24 @@ class SmokeTests {
    string compiled=(string)t.GetMethod("CompileLauncherUpgrade",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{stage});
    if(AssemblyName.GetAssemblyName(compiled).Version!=new Version(0,7,1,0))throw new Exception("Wrong launcher version");
    Console.WriteLine("PASS: app launcher migration compilation");
+   string installedDir=Path.Combine(stage,"installed");Directory.CreateDirectory(installedDir);
+   string installed=Path.Combine(installedDir,"ScreenBridgeLauncher.exe");
+   byte[] legacy=File.ReadAllBytes(Assembly.GetExecutingAssembly().Location);
+   File.WriteAllBytes(installed,legacy);
+   using(Form f=(Form)Activator.CreateInstance(t,true)){
+    MethodInfo migrate=t.GetMethod("EnsureLauncherUpgrade",BindingFlags.Instance|BindingFlags.NonPublic);
+    migrate.Invoke(f,new object[]{installed});
+    if(AssemblyName.GetAssemblyName(installed).Version!=new Version(0,7,1,0))throw new Exception("Migration failed");
+    string[] backups=Directory.GetFiles(installedDir,"ScreenBridgeLauncher.exe.bak-*");
+    if(backups.Length!=1||Convert.ToBase64String(File.ReadAllBytes(backups[0]))!=Convert.ToBase64String(legacy))throw new Exception("Migration backup failed");
+    migrate.Invoke(f,new object[]{installed});
+    if(Directory.GetFiles(installedDir,"ScreenBridgeLauncher.exe.bak-*").Length!=1)throw new Exception("Repeated migration");
+    FieldInfo pending=t.GetField("pricePending",BindingFlags.Instance|BindingFlags.NonPublic);
+    pending.SetValue(f,true);
+    t.GetMethod("InvalidateReply",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(f,null);
+    if((bool)pending.GetValue(f))throw new Exception("Price reminder did not clear");
+   }
+   Console.WriteLine("PASS: replace legacy launcher, preserve backup, repeated migration no-op, clear price reminder");
    Type lt=Assembly.LoadFrom(compiled).GetType("Launcher",true);
    MethodInfo parse=lt.GetMethod("ParseCommit",BindingFlags.Static|BindingFlags.NonPublic),url=lt.GetMethod("PinnedUrl",BindingFlags.Static|BindingFlags.NonPublic);
    string sha="0123456789abcdef0123456789abcdef01234567";
